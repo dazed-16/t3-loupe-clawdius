@@ -14,6 +14,10 @@ Item {
   property var service: null
   property bool reduceMotion: false
   property bool opened: false
+  property string animationPack: "classic"
+  property bool keyboardAvailable: true
+  property var notice: null
+  readonly property bool noticeHovered: noticeCard.hovered
   readonly property alias keyCatcher: keys
   // For tests: the list, its pinned heading and the legend.
   readonly property Item listView: list
@@ -33,6 +37,10 @@ Item {
   signal closeRequested()
   signal switchRequested(int direction)
   signal layoutToggleRequested()
+  signal noticeActivated()
+  signal noticeDismissed()
+
+  function focusSearch() { search.forceActiveFocus() }
 
   // Floating, centered presentation: more room for the list.
   property bool centered: false
@@ -195,6 +203,7 @@ Item {
   function focusKey(key) {
     var row = service ? service.rowByKey(key) : null
     if (!row) return
+    query = ""
     // Unfold the idle line it may sit behind, in this view and in All.
     var folds = {}
     for (var f in idleOpen) folds[f] = idleOpen[f]
@@ -385,7 +394,7 @@ Item {
   PanelKeyCatcher {
     id: keys
     anchors.fill: parent
-    blocked: search.activeFocus
+    blocked: !root.keyboardAvailable || search.activeFocus
     onCloseRequested: root.query !== "" ? root.query = "" : root.closeRequested()
     onTabRequested: function(direction) { root.switchRequested(direction) }
     onMoveRequested: function(dx, dy) {
@@ -427,6 +436,19 @@ Item {
       id: chrome
       width: parent.width
       spacing: Style.space(12)
+
+      NoticeCard {
+        id: noticeCard
+        width: parent.width
+        height: implicitHeight
+        visible: root.opened && !!notice
+        notice: root.notice
+        animationPack: root.animationPack
+        colors: root.colors
+        reduceMotion: root.reduceMotion
+        onActivated: root.noticeActivated()
+        onDismissed: root.noticeDismissed()
+      }
 
       // Header (PanelHero-style): ring as the hero mark, title, one meta line; machines and actions right.
       Item {
@@ -681,6 +703,7 @@ Item {
             // so it reads as a key, not a second count: "[1] Needs you 6". The shell centres the label.
             Rectangle {
               id: digitCap
+              visible: root.keyboardAvailable
               readonly property string label: parent.tab ? String(parent.tab.text) : ""
               // Reading tabMetrics.font makes these re-run when the font changes (advanceWidth is a call).
               readonly property real cell: tabMetrics.font ? tabMetrics.advanceWidth("  ") : 0
@@ -726,6 +749,7 @@ Item {
         // The filter box is one of the row's controls: the tabs' height, top edge and border.
         FilterField {
           id: search
+          visible: root.keyboardAvailable
           objectName: "filterBox"
           anchors.right: parent.right
           anchors.top: filters.top
@@ -1140,6 +1164,7 @@ Item {
       // foot of its column, which keeps the width of the longest thing Enter can say.
       Item {
         id: keysBand
+        visible: root.keyboardAvailable
         width: parent.width
         height: legend.height
         readonly property bool captioned: root.centered

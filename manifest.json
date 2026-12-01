@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "id": "ambitiousrealism.t3-loupe",
-  "name": "T3 Loupe",
-  "version": "2.6.1",
-  "author": "ambitiousrealism",
+  "id": "dazed-16.t3-loupe-clawdius",
+  "name": "T3 Loupe with Clawdius",
+  "version": "1.0.0",
+  "author": "dazed-16",
   "license": "MIT",
-  "description": "Live, read-only T3 Code thread monitor: activity ring, attention alerts, per-thread activity, usage limits.",
+  "description": "Read-only T3 Code monitoring with the Clawdius island, calendar, timers, and animated crab.",
   "kinds": [
     "bar-widget",
     "service"
@@ -15,7 +15,7 @@
     "service": "Service.qml"
   },
   "barWidget": {
-    "displayName": "T3 Loupe",
+    "displayName": "T3 Loupe with Clawdius",
     "description": "Live T3 Code thread activity across paired machines.",
     "category": "Development",
     "aliases": [
@@ -26,9 +26,10 @@
       "agents"
     ],
     "allowMultiple": false,
-    "defaultSection": "right",
+    "defaultSection": "center",
     "defaults": {
-      "display": "label",
+      "display": "crab",
+      "animationPack": "classic",
       "reduceMotion": false,
       "panelWidth": 540,
       "presentation": "centered"
@@ -41,9 +42,22 @@
         "options": [
           "label",
           "ring",
-          "ring-count"
+          "ring-count",
+          "crab"
         ],
-        "defaultValue": "label"
+        "defaultValue": "crab"
+      },
+      {
+        "key": "animationPack",
+        "type": "enum",
+        "label": "Clawd animation pack",
+        "options": [
+          "classic",
+          "myclawd",
+          "clawd-400"
+        ],
+        "defaultValue": "classic",
+        "description": "Select the artwork used for working, thinking, resting and input alerts."
       },
       {
         "key": "presentation",
@@ -72,5 +86,6 @@
         "defaultValue": 540
       }
     ]
-  }
+  },
+  "homepage": "https://github.com/dazed-16/t3-loupe-clawdius"
 }

@@ -64,6 +64,51 @@ TestCase {
   Component { id: rowC; CompactRow { width: 420; colors: tc.colors; now: tc.now; monoFamily: "monospace" } }
   Component { id: keyC; KeyAction { width: 300; colors: tc.colors; text: "Answer in T3" } }
   SignalSpy { id: spy; signalName: "actionRequested" }
+  SignalSpy { id: noticeActivation; signalName: "activated" }
+  SignalSpy { id: noticeDismissal; signalName: "dismissed" }
+  Component { id: clawdC; Clawd { unit: 2; animate: false } }
+
+  function test_animationPacksLoadAndRespectReducedMotion() {
+    var crab = createTemporaryObject(clawdC, tc)
+    for (var pack of ["myclawd", "clawd-400"]) {
+      crab.animationPack = pack
+      for (var pose of ["typing", "thinking", "idle", "sleep", "waiting"]) {
+        crab.mood = pose
+        tryVerify(function() { return crab.usingPack && crab.animationFrames > 1 }, 2000, pack + "/" + pose)
+      }
+      var still = crab.animationFrame
+      wait(400)
+      compare(crab.animationFrame, still, pack + " respects reduced motion")
+      crab.animate = true
+      tryVerify(function() { return crab.animationFrame !== still }, 3000, pack + " advances")
+      crab.animate = false
+      crab.mood = "failed"
+      compare(crab.usingPack, false)
+      verify(crab.pixels.length > 0)
+    }
+  }
+  Component {
+    id: noticeC
+    NoticeCard { width: 360; height: implicitHeight; colors: tc.colors; reduceMotion: true }
+  }
+
+  function test_noticeUsesPlainTextAndSeparateClickTargets() {
+    var title = '<img src="https://example.invalid/tracker"> needs input'
+    var card = createTemporaryObject(noticeC, tc, {
+      notice: { kind: "needs_input", severity: "attention", title: title, body: "Open T3 Loupe for details." }
+    })
+    compare(card.mood, "waiting")
+    compare(textItem(card, title).textFormat, Text.PlainText)
+    compare(textItem(card, "Open T3 Loupe for details.").textFormat, Text.PlainText)
+    noticeActivation.target = card; noticeActivation.clear()
+    noticeDismissal.target = card; noticeDismissal.clear()
+    mouseClick(card, card.width / 2, card.height / 2)
+    compare(noticeActivation.count, 1)
+    compare(noticeDismissal.count, 0)
+    mouseClick(card, card.width - card.inset - 14, card.height / 2)
+    compare(noticeActivation.count, 1)
+    compare(noticeDismissal.count, 1)
+  }
 
   function test_failedCalloutNamesCauseAndKeepsRawError() {
     var r = row({ state: "failed", rawStatus: "failed", errorClass: "provider_error", error: '401: {"code":"1000","message":"Authentication Failed"}', completedAt: now - 8 * 86400000 })
@@ -335,8 +380,61 @@ TestCase {
     }
   }
   Component { id: panelC; Plugin.ThreadsPanel { width: 860; height: 760; centered: true } }
+  IslandPalette { id: islandPalette }
+  Component {
+    id: islandC
+    IslandPanel { width: 860; height: implicitHeight; active: true; reduceMotion: true; palette: islandPalette }
+  }
 
   function liveEnv(id, label) { return { id: id, label: label, sshHost: "", state: "live", stale: false, url: "", sessionExpiresAt: now + 20 * 86400000, providers: [] } }
+
+  function test_islandBindsToTheT3FeedAcrossViews() {
+    var svc = createTemporaryObject(serviceC, tc)
+    var env = liveEnv("e", "laptop")
+    env.providers = [{ id: "codex", name: "Codex", windows: [{ label: "Session", usedPercent: 43, durationMins: 300, resetsAt: now + 3600000 }] }]
+    svc.environments = [env]
+    var working = row({ state: "working", provider: "codex" })
+    svc.rows = [working]
+    var island = createTemporaryObject(islandC, tc, { service: svc, overview: { lead: working, rail: [] } })
+    verify(has(island, /^Nightly dependency audit/))
+    verify(has(island, /^43%$/))
+    tryVerify(function() { return svc.requested.indexOf("e:t") >= 0 })
+    island.view = "threads"
+    tryVerify(function() { return has(island, /^Nightly dependency audit/) })
+    island.view = "usage"
+    verify(has(island, /^Codex/))
+    island.view = "calendar"
+    verify(has(island, /^November 2026$/))
+    island.view = "timers"
+    verify(has(island, /^Set alarm$|^Start$/))
+    verify(has(island, /^5m$/))
+  }
+
+  function test_hoverPanelShowsThreadsWithoutKeyboardControls() {
+    var svc = createTemporaryObject(serviceC, tc)
+    svc.environments = [liveEnv("e", "laptop")]
+    svc.rows = [row({ state: "working" })]
+    var p = createTemporaryObject(panelC, tc, { service: svc, opened: true, centered: false, keyboardAvailable: false })
+    tryVerify(function() { return has(p, /Nightly dependency audit/) })
+    compare(named(p, "filterBox")[0].visible, false)
+    compare(p.legendItem.visible, false)
+    p.keyboardAvailable = true
+    compare(named(p, "filterBox")[0].visible, true)
+    compare(p.legendItem.visible, true)
+  }
+
+  function test_notificationFocusClearsAnUnrelatedFilter() {
+    var svc = createTemporaryObject(serviceC, tc)
+    svc.environments = [liveEnv("e", "laptop")]
+    svc.rows = [row({ state: "working" })]
+    var p = createTemporaryObject(panelC, tc, { service: svc, opened: true })
+    p.query = "no matching thread"
+    compare(p.visible_.length, 0)
+    p.focusKey("e:t")
+    compare(p.query, "")
+    tryCompare(p, "cursorKey", "e:t")
+    verify(svc.requested.indexOf("e:t") >= 0)
+  }
 
   function test_panelHeaderAndTabsAgree() {
     var svc = createTemporaryObject(serviceC, tc)

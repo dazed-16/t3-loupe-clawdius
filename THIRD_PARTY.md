@@ -47,3 +47,62 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## T3 Loupe
+
+The collector and thread interface come from [T3 Loupe by ambitiousrealism](https://github.com/AmbitiousRealism2025/t3-loupe), based on commit [6bcec03](https://github.com/AmbitiousRealism2025/t3-loupe/commit/6bcec03b741024b107483cb2334714f900127fa4). The upstream copyright is preserved in [LICENSE](LICENSE).
+
+## Clawdius
+
+`components/Sprite.js`, `components/Clawd.qml`, `components/IslandCrab.qml`
+and `components/IslandPalette.qml` come from
+[Clawdius by cybercivizen](https://github.com/cybercivizen/omarchy-clawdius), through [vinelt76’s fork at d0936ff](https://github.com/vinelt76/omarchy-clawdius/tree/d0936ff3c768d042a00a8ceb401f33a253d761ae).
+The island shape, motion, layout and limits meter are adapted from the same project.
+The calendar and timer views and their helpers are adapted from Clawdius's
+`Today.qml`, `TimerPane.qml`, `Calendar.js` and `Timers.js`.
+Clawd is the Claude Code mascot.
+
+```
+
+MIT License
+
+Copyright (c) 2026 cybercivizen
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+## MyClawd animations
+
+The optional installer downloads five unmodified GIF loops from
+[MyClawd by CodeChrisB](https://github.com/CodeChrisB/MyClawd/tree/28d803841782d8f80ac0cac596abb07bbce8dabd),
+from the `writing`, `thinking`, `idle`, `idle-doze`, and `ask` sets.
+MyClawd offers the GIFs for fun and non-commercial use in its
+[usage terms](https://github.com/CodeChrisB/MyClawd/blob/28d803841782d8f80ac0cac596abb07bbce8dabd/index.html#L1528-L1535).
+
+## Clawd 400 animations
+
+Clawd 400 by 风花叶 — CC BY 4.0. The optional installer downloads five unmodified GIFs from this pack: 018 (Typing at the desk), 190 (Thinking),
+109 (Big yawn), 147 (Tucked in bed), and 101 (Confused head tilt) from the
+[Clawd 400 collection](https://github.com/khiqwq/clawd-400/tree/a06aef40b8e15a1049c6c94052c51922a5bdefa4).
+See the included [artwork license](assets/animations/clawd-400/LICENSE-ART)
+and [upstream notice](https://github.com/khiqwq/clawd-400/blob/a06aef40b8e15a1049c6c94052c51922a5bdefa4/NOTICE.md).
+
+The GIFs are downloaded from their original projects and follow those projects’ artwork terms. Loupe displays a fitted viewport around each GIF’s visible artwork.
+Neither project's terms grant rights to Anthropic's mascot or marks.

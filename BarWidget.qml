@@ -5,13 +5,15 @@ import qs.Commons
 import qs.Commons as Omarchy
 import qs.Ui
 import "components"
+import "lib/IslandModel.js" as Island
+import "lib/Palette.js" as Palette
 import "lib/Store.js" as Store
 
-// Bar entry: activity ring (+ count) that opens the threads panel.
+// Bar entry: activity ring or animated crab that opens the threads panel.
 // Works in any bar section and in the custom Notch Strip.
 Panel {
   id: root
-  moduleName: "ambitiousrealism.t3-loupe"
+  moduleName: "dazed-16.t3-loupe-clawdius"
   manageIpc: false
 
   readonly property var service: bar && bar.shell && typeof bar.shell.serviceFor === "function" ? bar.shell.serviceFor(moduleName) : null
@@ -22,8 +24,13 @@ Panel {
   // The panel's own tally, so the ring shows the same number as the Active tab.
   readonly property var tally: service ? Store.tally(service.rows) : ({ needs: 0, working: 0, active: 0 })
 
-  // Widget settings (omarchy bar set ambitiousrealism.t3-loupe <key> <value>)
-  readonly property string display: String(setting("display", "label"))  // label | ring | ring-count
+  // Widget settings (omarchy bar set dazed-16.t3-loupe-clawdius <key> <value>)
+  readonly property string display: String(setting("display", "crab"))  // label | ring | ring-count | crab
+  readonly property bool crabDisplay: display === "crab"
+  readonly property string animationPack: String(setting("animationPack", "classic"))
+  readonly property bool vertical: bar ? bar.vertical : false
+  readonly property string launcherPath: (service ? service.pluginDir
+    : decodeURIComponent(Qt.resolvedUrl(".").toString().replace(/^(file|qs):\/\//, "")).replace(/\/$/, "")) + "/bin/focus-t3"
   readonly property bool reduceMotion: setting("reduceMotion", false) === true
   readonly property int panelWidth: Number(setting("panelWidth", 540)) || 540
 
@@ -47,22 +54,152 @@ Panel {
     return w ? w.screen : null
   }
   readonly property string screenName: screenObj ? String(screenObj.name) : ""
+  readonly property var barWindow: QsWindow.window
+  readonly property bool animateCrab: !reduceMotion && !Style.reduceMotion
+  readonly property var meteredProviders: service ? Island.providers(service.environments) : []
+  readonly property bool sweating: meteredProviders.some(function(entry) {
+    return entry.provider.windows.some(function(window) {
+      return window.usedPercent >= 90 && window.usedPercent < 100 && window.durationMins > 0 && window.durationMins <= 360
+    })
+  })
+  property string previousThread: ""
+  readonly property var islandOverview: Island.overview(crabDisplay && service ? service.rows : [],
+    service ? service.now : 0, previousThread)
+  onIslandOverviewChanged: Qt.callLater(rememberThread)
+  function rememberThread() {
+    var key = islandOverview.lead ? islandOverview.lead.key : ""
+    if (key !== previousThread) previousThread = key
+  }
 
   property string pendingFocus: ""
+  property var currentNotice: null
+  property bool hoverOpen: false
+  property bool islandPinned: false
+  readonly property bool islandOpen: hoverOpen || islandPinned
+  readonly property bool canHoverOpen: crabDisplay && visible && !opened && !islandPinned && !!bar && !!screenObj
+  readonly property bool popupHovered: noticePopup.open && noticePopup.containsMouse
+  readonly property bool pointerOverTrigger: button.tooltipHovered || (clockZone.overClock && !launcher.tooltipHovered)
+  property string pendingUtility: ""
+
+  IslandPalette {
+    id: clawPalette
+    fg: root.ink
+    bg: root.theme ? root.theme.bar.background : Omarchy.Color.background
+    barColor: root.bar ? root.bar.background : "transparent"
+  }
 
   // Called by the service for notification clicks / IPC.
   function openAt(key) {
-    pendingFocus = key
-    if (!opened) open()
-    else if (key && content) content.focusKey(key)
+    dismissNotice()
+    closeIsland()
+    if (!opened) {
+      pendingFocus = key
+      open()
+    } else if (key && content) {
+      content.focusKey(key)
+    }
   }
 
+  function openSearch() {
+    openAt("")
+    searchFocus.restart()
+  }
+
+  function showNotice(notice) {
+    if (!crabDisplay || !visible || !bar || !screenObj) return false
+    if (!opened && bar.activePopout && bar.activePopout !== noticeOwner) return false
+    if (currentNotice && currentNotice.severity === "attention" && notice.severity !== "attention") return false
+    noticePopup.preview = islandOpen
+    currentNotice = notice
+    noticeExpiry.restart()
+    return true
+  }
+
+  function dismissNotice() {
+    noticeExpiry.stop()
+    currentNotice = null
+  }
+
+  function activateNotice() {
+    if (!currentNotice) return
+    if (currentNotice.kind === "timer_elapsed") {
+      dismissNotice()
+      openUtility("timers")
+    } else {
+      openAt(currentNotice.key)
+    }
+  }
+
+  function openUtility(view) {
+    if (opened) close()
+    pendingUtility = view
+    noticePopup.preview = true
+    islandPinned = true
+    applyUtility()
+  }
+
+  function applyUtility() {
+    if (!pendingUtility || !previewLoader.item) return
+    previewLoader.item.view = pendingUtility
+    pendingUtility = ""
+  }
+
+  function launchT3() {
+    noticeOwner.close()
+    Util.execArgv([launcherPath])
+  }
+
+  function updateHover() {
+    if (!canHoverOpen) {
+      closeHover()
+    } else if (pointerOverTrigger) {
+      hoverClose.stop()
+      if (!hoverOpen) hoverDelay.restart()
+    } else {
+      hoverDelay.stop()
+      if (popupHovered) hoverClose.stop()
+      else if (hoverOpen) hoverClose.restart()
+    }
+  }
+
+  function closeHover() {
+    hoverDelay.stop()
+    hoverClose.stop()
+    hoverOpen = false
+    if (currentNotice && !islandPinned) noticePopup.preview = false
+  }
+
+  function closeIsland() {
+    pendingUtility = ""
+    islandPinned = false
+    closeHover()
+  }
+
+  function toggleIsland() {
+    if (opened) close()
+    if (islandPinned) {
+      closeIsland()
+    } else {
+      noticePopup.preview = true
+      islandPinned = true
+    }
+  }
+
+  onCrabDisplayChanged: if (!crabDisplay) noticeOwner.close()
+  onVisibleChanged: if (!visible) noticeOwner.close()
+  onCanHoverOpenChanged: updateHover()
+  onPopupHoveredChanged: updateHover()
+  onPointerOverTriggerChanged: updateHover()
+  onIslandOpenChanged: if (service) service.openPreviews = Math.max(0, service.openPreviews + (islandOpen ? 1 : -1))
+  onCurrentNoticeChanged: if (currentNotice) noticePopup.lastNotice = currentNotice
   onOpenedChanged: {
     if (service) service.openPanels = Math.max(0, service.openPanels + (opened ? 1 : -1))
+    if (opened) closeIsland()
+    if (!opened) dismissNotice()
     if (opened && pendingFocus) {
       var key = pendingFocus
       pendingFocus = ""
-      Qt.callLater(function() { if (root.content) root.content.focusKey(key) })
+      Qt.callLater(function() { if (root.opened && root.content) root.content.focusKey(key) })
     }
   }
   onServiceChanged: if (service) service.registerWidget(root)
@@ -70,11 +207,14 @@ Panel {
     if (service) {
       service.unregisterWidget(root)
       if (opened) service.openPanels = Math.max(0, service.openPanels - 1)
+      if (islandOpen) service.openPreviews = Math.max(0, service.openPreviews - 1)
     }
   }
 
-  implicitWidth: button.implicitWidth
-  implicitHeight: button.implicitHeight
+  implicitWidth: vertical ? Math.max(button.implicitWidth, launcher.implicitWidth)
+    : button.implicitWidth + launcher.implicitWidth
+  implicitHeight: vertical ? button.implicitHeight + launcher.implicitHeight
+    : Math.max(button.implicitHeight, launcher.implicitHeight)
 
   readonly property color ink: button.foreground
   // The ring shows activity, not a number: the one number in the bar is the needs-you badge, so a
@@ -82,6 +222,17 @@ Panel {
   readonly property string ringText: !service ? "" : !paired ? "+" : !known ? "—" : ""
   readonly property string countValue: !service || !paired || !known ? "" : String(tally.active)
   readonly property bool showRingCount: display !== "ring-count"
+  readonly property color crabColor: Palette.ensureContrast("#d97757",
+    theme ? theme.bar.background : bar ? bar.background : "#202020", 4)
+  readonly property var barState: ({
+    screen: screenName, display: display, crabVisible: crab.visible, crabWidth: crab.width,
+    crabMood: crab.mood, crabColor: String(crab.color), spritePixels: crab.pixels.length, spriteStep: crab.step,
+    animationPack: animationPack, usingPack: crab.usingPack, animationFrame: crab.animationFrame, animationFrames: crab.animationFrames,
+    hoverOpen: hoverOpen, popupOpen: noticePopup.open, pinned: opened, islandPinned: islandPinned,
+    pointerOverBar: pointerOverTrigger, pointerOverPopup: popupHovered,
+    islandView: previewLoader.item ? previewLoader.item.view : "", islandProgress: noticePopup.progress,
+    launcherVisible: launcher.visible, launcherWidth: launcher.width
+  })
   // What the widget says, in words: its tooltip and its accessible name.
   readonly property string summary: !service ? "T3 Loupe: service not running"
     : !paired ? "T3 Loupe: no paired environments"
@@ -92,19 +243,22 @@ Panel {
   WidgetButton {
     id: button
     bar: root.bar
-    anchors.fill: parent
+    width: root.vertical ? parent.width : implicitWidth
+    height: root.vertical ? implicitHeight : parent.height
     text: " "
     labelVisible: false
     hasVisualContent: true
     fixedWidth: root.vertical ? -1 : glyphRow.implicitWidth + scaledHorizontalMargin * 2
     fixedHeight: root.vertical ? glyphRow.implicitHeight + scaledVerticalPadding * 2 : -1
     active: root.tally.needs > 0
-    tooltipText: root.summary
+    tooltipText: root.crabDisplay ? "" : root.summary
     Accessible.role: Accessible.Button
     Accessible.name: root.summary
     onPressed: function(mouseButton) {
       if (mouseButton === Qt.MiddleButton && root.service) root.service.refresh()
-      else root.toggle()
+      else if (root.opened) root.close()
+      else if (root.crabDisplay) root.toggleIsland()
+      else root.openAt("")
     }
 
     // Manual layout: [T3 label] ring [count] [attention badge], in a row or a column.
@@ -112,7 +266,7 @@ Panel {
       id: glyphRow
       anchors.centerIn: parent
       readonly property real gap: Style.space(5)
-      readonly property var parts: [label, ring, countText, badge, badgeWords].filter(function(p) { return p.visible })
+      readonly property var parts: [label, ring, crab, countText, badge, badgeWords].filter(function(p) { return p.visible })
       implicitWidth: {
         if (root.vertical) return Math.max.apply(null, parts.map(function(p) { return p.width }))
         var w = 0
@@ -153,9 +307,10 @@ Panel {
 
       ActivityRing {
         id: ring
+        visible: !root.crabDisplay
         x: root.vertical ? (glyphRow.width - width) / 2 : glyphRow.offset(ring)
         y: root.vertical ? glyphRow.offset(ring) : (glyphRow.height - height) / 2
-        readonly property real barSize: Number(root.barSize) || Style.bar.sizeHorizontal
+        readonly property real barSize: button.barSize || Style.bar.sizeHorizontal
         diameter: Math.max(12, Math.min(barSize - Style.space(8), Style.space(19)))
         thickness: Math.max(3, Math.round(diameter / 5))
         // Ink like its bar neighbours; what needs you in the colour of its kind, as in the panel.
@@ -165,7 +320,7 @@ Panel {
           attention: root.theme.bar.attention, ask: root.theme.bar.ask, warning: root.theme.bar.warning,
           ink: root.ink, rest: root.theme.bar.edge, track: root.theme.bar.edge
         }) : ({ ink: root.ink, rest: root.ink, track: root.ink })
-        spinning: root.counts.busy > 0
+        spinning: visible && root.counts.busy > 0
         reduceMotion: root.reduceMotion
         offline: root.service !== null && root.paired && !root.known
         centerText: root.ringText
@@ -174,12 +329,37 @@ Panel {
         fontSize: Math.max(8, Math.round(diameter * 0.5))
       }
 
+      Clawd {
+        id: crab
+        visible: root.crabDisplay
+        x: root.vertical ? (glyphRow.width - width) / 2 : glyphRow.offset(crab)
+        y: root.vertical ? glyphRow.offset(crab) : (glyphRow.height - height) / 2
+        unit: Math.max(1, Math.floor((ring.barSize - Style.space(4)) / (root.vertical ? 18 : 10)))
+        animationPack: root.animationPack
+        allowWide: !root.vertical
+        color: mood === "idle" || mood === "sleep"
+          ? Palette.ensureContrast(clawPalette.idleCrab, clawPalette.bg, 4) : root.crabColor
+        mood: {
+          var lead = root.islandOverview.lead
+          return Island.barPose(lead, lead && root.service ? root.service.details[lead.key] : null,
+            root.service ? root.service.now : 0, root.known && root.paired)
+        }
+        animate: root.animateCrab
+        thoughts: false
+        sweat: root.sweating
+        transform: Translate {
+          y: !crab.classicAnimating ? 0 : crab.mood === "done" && crab.step % 2 === 0 ? -crab.unit
+            : crab.mood === "typing" && crab.step % 2 === 1 ? -Math.floor(crab.unit / 2) : 0
+        }
+      }
+
       Text {
         id: countText
-        visible: !root.showRingCount && !root.vertical && root.countValue !== ""
-        x: glyphRow.offset(countText)
-        anchors.verticalCenter: parent.verticalCenter
-        text: root.countValue
+        visible: root.crabDisplay ? root.ringText !== ""
+          : !root.showRingCount && !root.vertical && root.countValue !== ""
+        x: root.vertical ? (glyphRow.width - width) / 2 : glyphRow.offset(countText)
+        y: root.vertical ? glyphRow.offset(countText) : (glyphRow.height - height) / 2
+        text: root.crabDisplay ? root.ringText : root.countValue
         textFormat: Text.PlainText
         color: root.ink
         font.family: button.fontFamily
@@ -235,6 +415,200 @@ Panel {
     }
   }
 
+  WidgetButton {
+    id: launcher
+    bar: root.bar
+    x: root.vertical ? 0 : button.width
+    y: root.vertical ? button.height : 0
+    width: root.vertical ? root.width : implicitWidth
+    height: root.vertical ? implicitHeight : root.height
+    text: "T3"
+    horizontalMargin: 5
+    verticalPadding: 3
+    tooltipText: qsTr("Open T3 Code")
+    Accessible.role: Accessible.Button
+    Accessible.name: qsTr("Open T3 Code")
+    Accessible.onPressAction: root.launchT3()
+    onPressed: mouseButton => { if (mouseButton === Qt.LeftButton) root.launchT3() }
+  }
+
+  // Observe the clock and the empty stretch near it without taking input
+  // from other bar widgets.
+  Item {
+    id: clockZone
+    parent: root.barWindow ? root.barWindow.contentItem : null
+    visible: root.crabDisplay && !root.vertical && root.visible && !!parent
+    width: parent ? Math.min(parent.width, Style.space(560)) : 0
+    height: button.barSize
+    x: parent ? (parent.width - width) / 2 : 0
+    y: parent && root.bar && root.bar.position === "bottom" ? parent.height - height : 0
+    readonly property bool overClock: clockHover.hovered
+      && !coversOtherWidget(parent, mapToItem(parent, clockHover.point.position))
+
+    function coversOtherWidget(item, point) {
+      if (!item) return false
+      for (var child of item.children) {
+        if (child === clockZone || child === root || !child.visible || child.width <= 0 || child.height <= 0) continue
+        var local = item.mapToItem(child, point)
+        if (local.x < 0 || local.y < 0 || local.x >= child.width || local.y >= child.height) continue
+        var name = String(child.moduleName || "")
+        if (name && name !== root.moduleName && !/(clock|active-window)$/.test(name)) return true
+        if (coversOtherWidget(child, local)) return true
+      }
+      return false
+    }
+
+    HoverHandler {
+      id: clockHover
+      blocking: false
+      onPointChanged: {
+        if (!hovered || !clockZone.overClock || !root.animateCrab || noticePopup.open) return
+        var atOuterEdge = root.bar.position === "bottom"
+          ? point.position.y >= clockZone.height - Style.space(3) : point.position.y < Style.space(3)
+        if (atOuterEdge && !edgeRipple.atEdge) {
+          edgeRing.origin = clockZone.mapToItem(clockZone.parent, point.position)
+          rippleAnimation.restart()
+        }
+        edgeRipple.atEdge = atOuterEdge
+      }
+      onHoveredChanged: if (!hovered) edgeRipple.atEdge = false
+    }
+  }
+
+  Item {
+    id: edgeRipple
+    parent: root.barWindow ? root.barWindow.contentItem : null
+    property bool atEdge: false
+    width: parent ? parent.width : 0
+    height: button.barSize
+    y: clockZone.y
+    z: 101
+    clip: true
+
+    Rectangle {
+      id: edgeRing
+      property point origin
+      property real diameter: 0
+      x: origin.x - diameter / 2
+      y: (root.bar && root.bar.position === "bottom" ? parent.height : 0) - diameter / 2
+      width: diameter
+      height: diameter
+      radius: diameter / 2
+      border.width: 2
+      border.color: root.ink
+      color: "transparent"
+      opacity: 0
+      visible: opacity > 0
+      ParallelAnimation {
+        id: rippleAnimation
+        NumberAnimation {
+          target: edgeRing; property: "diameter"; from: 8; to: Style.space(70)
+          duration: Style.duration(270); easing.type: Easing.OutCubic
+        }
+        NumberAnimation {
+          target: edgeRing; property: "opacity"; from: 0.30; to: 0
+          duration: Style.duration(270); easing.type: Easing.OutCubic
+        }
+      }
+    }
+  }
+
+  QtObject {
+    id: noticeOwner
+    function close() {
+      root.dismissNotice()
+      root.closeIsland()
+    }
+  }
+
+  Timer {
+    id: hoverDelay
+    interval: 200
+    onTriggered: {
+      if (!root.canHoverOpen || !root.pointerOverTrigger) return
+      if (root.bar.activePopout && root.bar.activePopout !== noticeOwner) return
+      noticePopup.preview = true
+      root.hoverOpen = true
+    }
+  }
+
+  Timer {
+    id: hoverClose
+    interval: 400
+    onTriggered: if (!root.pointerOverTrigger && !root.popupHovered) root.closeHover()
+  }
+
+  Timer {
+    id: searchFocus
+    interval: 140
+    onTriggered: if (root.opened && root.content) root.content.focusSearch()
+  }
+
+  Timer {
+    id: noticeExpiry
+    interval: 7000
+    onTriggered: {
+      var hovered = root.opened ? root.content && root.content.noticeHovered
+        : root.islandOpen ? previewLoader.item && previewLoader.item.noticeHovered : noticePopup.containsMouse
+      if (hovered) restart()
+      else root.dismissNotice()
+    }
+  }
+
+  IslandPopup {
+    id: noticePopup
+    property var lastNotice: null
+    property bool preview: false
+    anchorItem: button
+    owner: noticeOwner
+    bar: root.bar
+    pinned: root.islandPinned
+    open: !root.opened && (root.islandOpen || !!root.currentNotice)
+    reduceMotion: root.reduceMotion
+    tint: clawPalette.island
+    frostAlpha: root.bar && root.bar.background.a > 0 ? root.bar.background.a : 0.96
+    padding: preview ? Style.spacing.popupPadding : Style.space(8)
+    islandWidth: Style.space(preview ? 948 : 400)
+    islandHeight: (preview ? (previewLoader.item ? previewLoader.item.implicitHeight : Style.space(220))
+      : noticeCard.implicitHeight) + padding + edgePadding
+
+    NoticeCard {
+      id: noticeCard
+      anchors.fill: parent
+      visible: !noticePopup.preview
+      notice: noticePopup.lastNotice
+      animationPack: root.animationPack
+      colors: root.theme ? root.theme.popup : ({})
+      islandPalette: clawPalette
+      reduceMotion: root.reduceMotion || !noticePopup.open
+      onActivated: root.activateNotice()
+      onDismissed: root.dismissNotice()
+    }
+
+    Loader {
+      id: previewLoader
+      anchors.fill: parent
+      active: noticePopup.preview && noticePopup.visible
+      onLoaded: root.applyUtility()
+      sourceComponent: IslandPanel {
+        palette: clawPalette
+        service: root.service
+        overview: root.islandOverview
+        animationPack: root.animationPack
+        active: root.islandOpen
+        pinned: root.islandPinned
+        reduceMotion: !root.animateCrab
+        notice: root.currentNotice
+        onCloseRequested: root.closeIsland()
+        onThreadRequested: key => root.openAt(key)
+        onFullRequested: root.openAt("")
+        onSearchRequested: root.openSearch()
+        onNoticeActivated: root.activateNotice()
+        onNoticeDismissed: root.dismissNotice()
+      }
+    }
+  }
+
   Loader {
     id: dropdownLoader
     active: !root.centered
@@ -262,7 +636,11 @@ Panel {
         anchors.fill: parent
         service: root.service
         opened: root.opened
+        animationPack: root.animationPack
         reduceMotion: root.reduceMotion
+        notice: root.currentNotice
+        onNoticeActivated: root.activateNotice()
+        onNoticeDismissed: root.dismissNotice()
         onCloseRequested: root.close()
         onSwitchRequested: function(direction) { root.switchPanel(direction) }
         onLayoutToggleRequested: root.toggleLayout()
@@ -290,9 +668,13 @@ Panel {
         anchors.fill: parent
         service: root.service
         opened: root.opened
+        animationPack: root.animationPack
         centered: true
         gutter: floating.padding
         reduceMotion: root.reduceMotion
+        notice: root.currentNotice
+        onNoticeActivated: root.activateNotice()
+        onNoticeDismissed: root.dismissNotice()
         onCloseRequested: root.close()
         onSwitchRequested: function(direction) { root.switchPanel(direction) }
         onLayoutToggleRequested: root.toggleLayout()

@@ -4,11 +4,11 @@ T3 Loupe stores T3 session tokens and reads live data from your T3 servers, so s
 
 ## Reporting a vulnerability
 
-Please report privately through [GitHub's private vulnerability reporting](https://github.com/AmbitiousRealism2025/t3-loupe/security/advisories/new) rather than a public issue. Include the version (`manifest.json`), what you did, and what happened. Don't include real tokens, pairing links or thread content.
+Please report privately through [GitHub's private vulnerability reporting](https://github.com/dazed-16/t3-loupe-clawdius/security/advisories/new) rather than a public issue. Include the version (`manifest.json`), what you did, and what happened. Don't include real tokens, pairing links or thread content.
 
 ## Supported versions
 
-Only the latest version on `main` gets fixes. Omarchy installs plugins from the default branch, so `omarchy plugin update ambitiousrealism.t3-loupe` picks fixes up.
+Only the latest version on `main` gets fixes. Omarchy installs plugins from the default branch, so `omarchy plugin update dazed-16.t3-loupe-clawdius` picks fixes up.
 
 ## What T3 Loupe does and doesn't do
 

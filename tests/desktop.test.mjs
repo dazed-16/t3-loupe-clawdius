@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { spawnSync } from "node:child_process";
 import { loadQmlJs } from "./lib/qml-js.mjs";
 
 const { copyText, handleDesktopCommand } = await import("../daemon/desktop.ts");
@@ -11,6 +12,32 @@ const Notices = loadQmlJs(new URL("../lib/Notices.js", import.meta.url).pathname
 
 const PRIVATE = "Fix the acme-secret billing bug";
 const notice = (extra = {}) => ({ kind: "needs_input", severity: "attention", envId: "e", threadId: "t", title: PRIVATE, body: "acme-web · laptop", ...extra });
+
+test("desktop launcher focuses T3 by class or starts its registered desktop entry", () => {
+  const dir = mkdtempSync(join(tmpdir(), "loupe-launcher-"));
+  const log = join(dir, "calls");
+  writeFileSync(join(dir, "hyprctl"), `#!/bin/bash
+case "$1" in
+  clients) printf '%s\\n' "$LOUPE_TEST_WINDOWS" ;;
+  *) printf '%s\\n' "hyprctl $*" >> "$LOUPE_TEST_LOG" ;;
+esac
+`, { mode: 0o755 });
+  writeFileSync(join(dir, "gtk-launch"), `#!/bin/bash
+printf '%s\\n' "gtk-launch $*" >> "$LOUPE_TEST_LOG"
+`, { mode: 0o755 });
+  const launcher = new URL("../bin/focus-t3", import.meta.url).pathname;
+  function run(windows) {
+    writeFileSync(log, "");
+    const result = spawnSync(launcher, [], { env: { ...process.env, PATH: dir + ":" + process.env.PATH,
+      LOUPE_TEST_LOG: log, LOUPE_TEST_WINDOWS: JSON.stringify(windows) }, encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    return readFileSync(log, "utf8");
+  }
+  const browser = { class: "chromium", title: "T3 Code", address: "0x456" };
+  const t3 = { class: "com.t3tools.T3Code", address: "0x123" };
+  assert.match(run([browser, t3]), /^hyprctl eval .*address:0x123.*\n$/);
+  assert.equal(run([browser]), "gtk-launch t3code\n");
+});
 
 test("notifications: generic text by default; details only when opted in", () => {
   const shown = Notices.text(notice(), {});
@@ -39,6 +66,14 @@ test("notifications: preferences, and an open panel holds back all but attention
   assert.equal(Notices.wanted(milestone, { notifications: { kinds: { run_completed: true } } }, 0), true);
   assert.equal(Notices.wanted(milestone, { notifications: { whenPanelOpen: true } }, 1), true);
   assert.equal(Notices.wanted(notice(), {}, 1), true, "attention always gets through");
+});
+
+test("crab alerts use the event mood even with generic notification text", () => {
+  assert.equal(Notices.mood(notice()), "waiting");
+  assert.equal(Notices.mood(notice({ kind: "run_failed" })), "failed");
+  assert.equal(Notices.mood(notice({ kind: "usage_limit" })), "sleep");
+  assert.equal(Notices.mood(notice({ kind: "run_completed", severity: "milestone" })), "done");
+  assert.equal(Notices.mood(notice({ kind: "environment_offline", severity: "info" })), "idle");
 });
 
 /** A stand-in for wl-copy that records its argv and stdin, then exits with `code`. */

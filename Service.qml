@@ -27,7 +27,14 @@ Item {
   // Thread detail pushed while a drawer is open: key "env:thread" → detail.
   property var details: ({})
   property int openPanels: 0
+  property int openPreviews: 0
   property double now: Date.now()
+  readonly property double lastCrabEvent: rows.reduce(function(last, row) {
+    var show = !row.parentId && (row.state === "failed"
+      || ((row.state === "idle" || row.state === "review") && row.lastRunMs >= 8000))
+    return show ? Math.max(last, row.completedAt || 0) : last
+  }, 0)
+  onRowsChanged: now = Date.now()
 
   property var settings: ({})
   // Panel text size: a pixel bump over the shell's type scale, saved as settings.json "textSize".
@@ -61,6 +68,7 @@ Item {
   }
   readonly property var theme: themeObject
   readonly property var widgets: []
+  readonly property alias toolsClock: toolTimers
 
   signal focusRequested(string key)
   // How the last copy ended: true once the text is on the clipboard.
@@ -68,12 +76,19 @@ Item {
 
   Theme { id: themeObject }
   Notifier { id: notifier; service: root }
+  ToolTimers {
+    id: toolTimers
+    statePath: Quickshell.env("HOME") + "/.config/omarchy/t3-loupe-timers.json"
+    soundEnabled: root.settings.timerSound !== false
+    onElapsed: timers => notifier.timersElapsed(timers)
+  }
 
   // A 1 s clock for elapsed timers, only while someone is looking.
   Timer {
     interval: 1000
     repeat: true
-    running: root.openPanels > 0
+    running: root.openPanels > 0 || root.openPreviews > 0 || root.counts.busy > 0
+      || root.now - root.lastCrabEvent < 30000
     triggeredOnStart: true
     onTriggered: root.now = Date.now()
   }
@@ -135,6 +150,12 @@ Item {
   function unregisterWidget(w) { var i = widgets.indexOf(w); if (i >= 0) widgets.splice(i, 1) }
 
   function openOnFocusedMonitor(key) {
+    var target = widgetOnFocusedMonitor()
+    if (target) target.openAt(key || "")
+    return target !== null
+  }
+
+  function widgetOnFocusedMonitor() {
     var monitor = Hyprland.focusedMonitor ? String(Hyprland.focusedMonitor.name) : ""
     var target = null
     for (var i = 0; i < widgets.length; i++) {
@@ -143,8 +164,7 @@ Item {
       if (!target) target = w
       if (monitor && w.screenName === monitor) { target = w; break }
     }
-    if (target) target.openAt(key || "")
-    return target !== null
+    return target
   }
 
   readonly property var nodeCommand: {
@@ -189,11 +209,33 @@ Item {
   }
 
   IpcHandler {
-    target: "ambitiousrealism.t3-loupe"
+    target: "dazed-16.t3-loupe-clawdius"
     function status(): string {
       return JSON.stringify({ health: root.health, known: root.known, counts: root.counts,
         environments: root.environments.map(function(e) { return { label: e.label, state: e.state, providers: e.providers.length } }),
         lastError: root.lastError })
+    }
+    function barStatus(): string {
+      return JSON.stringify(root.widgets.map(function(widget) { return widget.barState }))
+    }
+    function island(): string {
+      var target = root.widgetOnFocusedMonitor()
+      if (!target) return "no widget"
+      if (!target.crabDisplay) return "crab display is off"
+      target.toggleIsland()
+      return "ok"
+    }
+    function timers(): string {
+      var target = root.widgetOnFocusedMonitor()
+      if (!target) return "no widget"
+      target.openUtility("timers")
+      return "ok"
+    }
+    function launchT3(): string {
+      var target = root.widgetOnFocusedMonitor()
+      if (!target) return "no widget"
+      target.launchT3()
+      return "ok"
     }
     function refresh(): string { root.refresh(); return "ok" }
     function open(): string { return root.openOnFocusedMonitor("") ? "ok" : "no widget" }

@@ -1,71 +1,53 @@
-# T3 Loupe
+# T3 Loupe with Clawdius
 
-**See which [T3 Code](https://t3.codes) agent needs you, from your [Omarchy](https://omarchy.org) bar.** A live, read-only view of every T3 thread across your machines: what's waiting on you, what's working, and how close you are to your usage limits.
+A live, read-only [T3 Code](https://t3.codes) monitor for the [Omarchy](https://omarchy.org) bar, with Clawdius’s animated crab, drop-down island, calendar, and timers.
 
-![The two-pane window: threads grouped by status on the left, the selected thread's live detail on the right](https://raw.githubusercontent.com/AmbitiousRealism2025/t3-loupe-media/main/screens/2.6.1/two-pane.png)
-
-![T3 Loupe in the bar](https://raw.githubusercontent.com/AmbitiousRealism2025/t3-loupe-media/main/screens/2.6.1/bar.png)
+- **Hover over the clock or crab** to see the thread that needs you, other active threads, and provider limits. Click the crab to pin the island.
+- **Open Threads** for Loupe’s list of chats across your paired machines, with live activity, approvals, subagents, plans, and pull requests.
+- **Click T3 beside the crab** to start or focus the T3 Code desktop app.
+- **Use the calendar and timer icons** for the month grid, ISO weeks, countdowns, and one-time alarms. Timers survive a shell restart.
 
 ## Quick start
 
-You need Omarchy 4, Node 22.18 or newer (`node --version`), and T3 Code running on this machine.
-
-1. **Install.** Omarchy warns that plugins run unsandboxed, then adds the widget to the bar.
-   ```sh
-   omarchy plugin add https://github.com/AmbitiousRealism2025/t3-loupe.git --enable
-   ```
-2. **Add the `t3-loupe` command** to your `PATH`, once:
-   ```sh
-   ln -sf ~/.config/omarchy/plugins/ambitiousrealism.t3-loupe/bin/t3-loupe ~/.local/bin/t3-loupe
-   ```
-3. **Pair.** The ring shows `+` until you do.
-   ```sh
-   t3-loupe pair-local
-   ```
-4. **Open it.** Click **T3 Loupe** in the bar. A new pairing is picked up within five seconds; there's nothing to restart.
-
-**Just looking?** Skip pairing and turn on the built-in demo feed. If you don't have a `settings.json` yet:
+You need Omarchy with the Quattro bar, Node.js 22.18 or newer, and T3 Code with orchestration protocol 2. This edition was tested on Omarchy 4.5.0-3 with Quickshell 0.3.2 and Qt 6.12. Local pairing also uses Python 3.
 
 ```sh
-mkdir -p -m 700 ~/.config/t3-loupe
-echo '{ "demo": true }' > ~/.config/t3-loupe/settings.json
+omarchy plugin add https://github.com/dazed-16/t3-loupe-clawdius.git --enable
 ```
 
-Remove the file, or set `"demo": false`, to go back to live data.
+Choose **centerEnd** to put the crab beside the clock. If the original Loupe is already enabled, disable it with `omarchy plugin disable ambitiousrealism.t3-loupe` to avoid duplicate widgets and notifications. Existing Loupe pairings are picked up automatically.
 
-## What it shows
+For a new pairing, use the bundled CLI:
 
-- **Who needs you, first.** Threads waiting on an approval, a question or a plan review sit under **Needs you**, coloured by kind. In the bar, a badge beside the ring counts them: **6 need you**.
-- **The approval text itself.** The exact command, file change or question, with the choices the provider offered. You answer in T3: Loupe is read-only.
-- **What each agent is doing now,** with the icons T3's timeline uses, plus plan progress, runs, context use and cost, subagents and the pull request.
-- **Failures named by cause,** such as "sign-in rejected" or "folder missing", with the next step.
-- **Usage limits** for providers that report them, such as Claude and Codex, with reset times.
-- **Every machine in one list.** Pair your laptop and any remote T3 servers; all threads are ranked together, and each machine shows its connection health.
-- **Live, not polled.** Changes reach the bar in about a second, and it resumes cleanly after a network drop or a suspend.
-- **Native to your theme.** Colours come from the active Omarchy theme and are held to WCAG contrast floors in all 22 shipped themes, light and monochrome ones included.
+```sh
+~/.config/omarchy/plugins/dazed-16.t3-loupe-clawdius/bin/t3-loupe pair-local
+```
 
-| A pending approval, with the full command | The compact dropdown (press <code>f</code>) |
-|:---:|:---:|
-| ![Pending command approval with the full command text](https://raw.githubusercontent.com/AmbitiousRealism2025/t3-loupe-media/main/screens/2.6.1/two-pane-approval.png) | ![The compact dropdown under the bar](https://raw.githubusercontent.com/AmbitiousRealism2025/t3-loupe-media/main/screens/2.6.1/dropdown.png) |
+To use `t3-loupe` from your shell, add it to your PATH if you do not already have the command:
 
-<sub>Screenshots: built-in demo feed, Omarchy's <b>Matte Black</b> theme. Loupe takes its colours from whatever theme is active.</sub>
+```sh
+mkdir -p ~/.local/bin
+ln -s ~/.config/omarchy/plugins/dazed-16.t3-loupe-clawdius/bin/t3-loupe ~/.local/bin/t3-loupe
+```
 
-## Requirements
+Want to try it with sample threads? Set `"demo": true` in `~/.config/t3-loupe/settings.json`. If you create that directory, use `mkdir -p -m 700 ~/.config/t3-loupe`. Set `"demo": false` to return to your paired machines.
 
-| | Needs | Tested with |
-|---|---|---|
-| Omarchy | shell 4.0.x | 4.0.2, Quickshell 0.3.2, Qt 6.12 |
-| Node.js | **22.18 or newer**, visible to the shell. The Node Omarchy installs with mise works | 26 |
-| T3 Code | orchestration protocol 2 | desktop app 0.1.8 nightly, `t3 serve` 0.1.5 (Nov 2026) |
-| `pair-local` | T3 running on this machine, and `python3` | |
-| `pair-ssh` | a Linux machine running T3 that you can `ssh` to, with `python3` | |
-| T3 on macOS or Windows | `pair --url` with a pairing link; the address must be HTTPS or an SSH forward | not tested |
+## Animation packs
 
-There are no npm packages to install and nothing runs as root.
+Classic Clawdius sprites come with the plugin. MyClawd and Clawd 400 are optional upstream downloads. The installer checks each GIF against its pinned SHA-256 checksum.
+
+```sh
+~/.config/omarchy/plugins/dazed-16.t3-loupe-clawdius/bin/install-animation-pack myclawd
+omarchy bar set dazed-16.t3-loupe-clawdius animationPack myclawd
+```
+
+Use `clawd-400` in both commands for Clawd 400, or set `animationPack classic` to return to the original sprites. Both optional packs cover working, thinking, resting, sleeping, and input alerts. Success and failure use the classic sprites, and Reduce Motion holds a still frame.
+
+MyClawd is offered for non-commercial use. The Clawd 400 artwork is CC BY 4.0 with the author’s attribution. [Third-party notices](THIRD_PARTY.md) has the original terms and source links.
 
 ## Pair your T3 machines
 
-T3 Loupe needs one read-only session per T3 machine. The panel, `doctor` and this README write commands as `t3-loupe …`; step 2 of the [quick start](#quick-start) puts that command on your `PATH`.
+T3 Loupe needs one read-only session per T3 machine. The panel, `doctor` and this README write commands as `t3-loupe …`; the [quick start](#quick-start) puts that command on your `PATH`.
 
 ```sh
 t3-loupe pair-local                                                      # the T3 running on this machine
@@ -86,7 +68,10 @@ Sessions last 30 days, and T3 doesn't issue refresh tokens. T3 Loupe warns you t
 
 | | |
 |---|---|
-| **Click** the name or the ring | open or close the panel |
+| **Hover** the clock or crab | preview the island |
+| **Click** the crab | pin or close the island |
+| **Click** the name or ring in a ring display | open or close the full Loupe panel |
+| **Click T3** beside the widget | start or focus the T3 Code desktop app |
 | **Middle-click** | reconnect now |
 | `j` / `k`, `↑` / `↓` | select a thread; the two-pane detail follows |
 | `Enter` or `Space` | show all of a thread's subagents (two-pane) or expand its card (dropdown); on a folded group, fold or unfold |
@@ -106,25 +91,37 @@ Sessions last 30 days, and T3 doesn't issue refresh tokens. T3 Loupe warns you t
 The same actions are available over IPC, for keybindings or scripts:
 
 ```sh
-omarchy-shell ambitiousrealism.t3-loupe open
-omarchy-shell ambitiousrealism.t3-loupe focus <environmentId>:<threadId>
-omarchy-shell ambitiousrealism.t3-loupe refresh
-omarchy-shell ambitiousrealism.t3-loupe status
-omarchy-shell ambitiousrealism.t3-loupe testNotification
+omarchy-shell dazed-16.t3-loupe-clawdius open
+omarchy-shell dazed-16.t3-loupe-clawdius focus <environmentId>:<threadId>
+omarchy-shell dazed-16.t3-loupe-clawdius refresh
+omarchy-shell dazed-16.t3-loupe-clawdius status
+omarchy-shell dazed-16.t3-loupe-clawdius island
+omarchy-shell dazed-16.t3-loupe-clawdius timers
+omarchy-shell dazed-16.t3-loupe-clawdius launchT3
+omarchy-shell dazed-16.t3-loupe-clawdius testNotification
 ```
 
 ## Configuration
 
 ### Bar widget
 
-Set these with `omarchy bar set ambitiousrealism.t3-loupe <key> <value>`. Move the widget with `omarchy bar move ambitiousrealism.t3-loupe --section center` (or `left`).
+Set these with `omarchy bar set dazed-16.t3-loupe-clawdius <key> <value>`. Move the widget beside the clock with `omarchy bar move dazed-16.t3-loupe-clawdius --section centerEnd --index 0`.
 
 | Key | Values | Default |
 |---|---|---|
-| `display` | `label`: "T3 Loupe" + ring, and "need you" after the badge · `ring`: the ring alone · `ring-count`: the active count beside the ring. The needs-you badge shows in all three | `label` |
-| `reduceMotion` | `true` stops the spin and pulse | `false` |
+| `display` | `crab` for the island, `label` for Loupe’s original label and ring, `ring` for the ring alone, or `ring-count` for the ring and active count | `crab` |
+| `animationPack` | `classic`, `myclawd`, or `clawd-400`. Download the optional packs before selecting them | `classic` |
+| `reduceMotion` | `true` stops the spin, pulse and crab poses | `false` |
 | `presentation` | `centered`: two-pane floating window · `dropdown`: compact panel under the bar | `centered` |
 | `panelWidth` | `420` – `900` (dropdown width) | `540` |
+
+The `crab` display uses Clawdius's pixel crab and island. Hover over the crab or the clock to open the island. Move off the bar and island to dismiss it, or click the crab to pin it. Home shows the most pressing T3 thread, a rail of other threads, and the current provider's usage limits. The crab types during tool work, thinks between steps, waves for input, celebrates finished runs, and sleeps when a provider is out of usage. The island's thread and stats views cover your paired machines. The arrow in the header opens the full Loupe panel.
+
+See [Animation packs](#animation-packs) for setup and artwork terms.
+
+Alerts slide out of the bar or appear at the top of the open island. Click an alert to select its thread or click × to dismiss it. The same notification preferences apply in every display. If the bar can't show an alert, Loupe sends a desktop notification.
+
+Click the **T3** button next to Loupe to focus T3 Code or start it through its desktop launcher. The crab still opens the Loupe island, including the Threads view. Use the calendar icon for the month grid and ISO week numbers, and the timer icon for countdowns and one-time alarms. Timers continue when the panel closes and survive a shell restart.
 
 ### `settings.json`
 
@@ -143,6 +140,7 @@ These settings live in `~/.config/t3-loupe/settings.json`. The file is optional 
 | `notifications.kinds` | `{}` | Switch one kind, overriding its group |
 | `notifications.whenPanelOpen` | `false` | Also show non-attention notifications while the panel is open |
 | `notifications.details` | `false` | Put titles and errors in notifications (see [Security and privacy](#security-and-privacy)) |
+| `timerSound` | `true` | Play a chime when a countdown or alarm ends |
 | `node` | `node` on the shell's `PATH` | Full path to a Node binary, from `which node` |
 | `presentation` | unset | `centered` or `dropdown`. If set, it wins over the bar setting |
 | `textSize` | `0` | `0`, `2`, `4` or `6` pixels on top of the shell's type scale |
@@ -159,18 +157,17 @@ Each kind fires at most once per thread every two minutes. Startup and reconnect
 ## Update and remove
 
 ```sh
-omarchy plugin update ambitiousrealism.t3-loupe
+omarchy plugin update dazed-16.t3-loupe-clawdius
 ```
 
-Omarchy shows the incoming changes, fast-forwards and re-validates. [`CHANGELOG.md`](CHANGELOG.md) lists what changed.
+Omarchy shows the incoming changes, fast-forwards, and re-validates the plugin.
 
 ```sh
-omarchy plugin remove ambitiousrealism.t3-loupe
-rm -f ~/.local/bin/t3-loupe          # the command from the quick start
-rm -rf ~/.config/t3-loupe            # optional: your pairings and settings
+omarchy plugin remove dazed-16.t3-loupe-clawdius
+# Remove the CLI symlink if you created it for this installation.
 ```
 
-Then revoke each machine's session in that machine's T3 → Settings → Connections.
+If retiring Loupe entirely, revoke its sessions in each machine’s T3 → Settings → Connections. The original Loupe and this edition share the pairing settings in `~/.config/t3-loupe/`.
 
 ## Troubleshooting
 
@@ -178,9 +175,9 @@ Then revoke each machine's session in that machine's T3 → Settings → Connect
 |---|---|
 | `+` in the ring | Nothing is paired, or the collector isn't running. Open the panel: if the header says COLLECTOR STOPPED, see that row; otherwise pair. |
 | A dash in the ring | No paired machine is reachable. Run `t3-loupe doctor`. |
-| COLLECTOR STOPPED | The shell can't find Node 22.18 or newer. `omarchy-shell ambitiousrealism.t3-loupe status` shows the last error. Set `"node"` in `settings.json` to the full path from `which node`. |
+| COLLECTOR STOPPED | The shell can't find Node 22.18 or newer. `omarchy-shell dazed-16.t3-loupe-clawdius status` shows the last error. Set `"node"` in `settings.json` to the full path from `which node`. |
 | PAIRINGS UNREADABLE, or `private_config_required` | `chmod 700 ~/.config/t3-loupe && chmod 600 ~/.config/t3-loupe/connections.json` |
-| `t3-loupe: command not found` | Run step 2 of the [quick start](#quick-start). |
+| `t3-loupe: command not found` | Run the [quick start](#quick-start). |
 | "No SSH tunnel", or `tunnel_missing` | Start `ssh -L PORT:127.0.0.1:3773 host` with the same host name you paired, and `-L` on the command line; a `LocalForward` in `~/.ssh/config` isn't found. If you reach the machine over HTTPS instead, re-pair with `--url`. |
 | "Pairing required" / "Pairing expired" | Re-pair that machine; the panel shows the command. |
 | "Server changed" | A different T3 now answers at that address. Pair it again. |
@@ -188,9 +185,9 @@ Then revoke each machine's session in that machine's T3 → Settings → Connect
 | "Port owned by another user" | Another user account is listening on that machine's T3 port, so T3 Loupe won't send it your session. Check with `ss -ltnp`, and run T3 (or your SSH forward) as your own user. |
 | `server_not_found` | T3 isn't running on that machine, or not on port 3773. |
 | `endpoint_invalid` | `--url` takes the server address only, such as `https://host`, with no path. Plain HTTP works only on `127.0.0.1`, not `localhost`. |
-| Changes to the plugin don't show | Some nested QML components don't hot-reload; run `omarchy-restart-shell`. |
+| Changes to the plugin don't show | Some nested QML components don't hot-reload; run `omarchy restart shell`. |
 
-Still stuck? [Open an issue](https://github.com/AmbitiousRealism2025/t3-loupe/issues) with the plugin version and the output of `omarchy-shell ambitiousrealism.t3-loupe status`, which contains no thread titles.
+Still stuck? [Open an issue](https://github.com/dazed-16/t3-loupe-clawdius/issues) with the plugin version and the output of `omarchy-shell dazed-16.t3-loupe-clawdius status`, which contains no thread titles.
 
 ## Security and privacy
 
@@ -207,7 +204,6 @@ Still stuck? [Open an issue](https://github.com/AmbitiousRealism2025/t3-loupe/is
 - **No deep link into a thread.** T3 can't yet be told to open a specific thread from outside. `o` brings the T3 window forward through Hyprland by its window class, and only for T3 on this machine.
 - **Read-only.** Answering approvals from the panel would need T3's much wider `orchestration:operate` scope, which also allows sending messages. That is deliberately not included.
 - **Usage gauges only where T3 has data.** Providers that don't report usage windows show only a status dot.
-- **Newer shells untested.** Omarchy shells after 4.0.x haven't been tested.
 
 ## For developers
 
@@ -230,15 +226,21 @@ Omarchy shell (Quickshell)                         T3 server(s)
 npm test                                              # daemon, fake-T3 end-to-end, view logic, palette × every installed theme
 node daemon/main.ts demo [offline]                    # synthetic feed
 node tools/extract-icons.mjs <path-to-lucide-react>   # regenerate lib/Icons.js
-node tools/probe.ts 20                                # record raw frames from your paired servers to ~/.cache (never the repo)
 ```
 
 [`docs/DESIGN.md`](docs/DESIGN.md) records the original design. [`VALIDATION.md`](VALIDATION.md) records what each release was verified against.
 
 ## Credits and license
 
-MIT © 2026 ambitiousrealism. See [`LICENSE`](LICENSE).
+| Project | Author and contribution |
+|---|---|
+| [T3 Loupe](https://github.com/AmbitiousRealism2025/t3-loupe) | ambitiousrealism and contributors. The T3 collector, pairing, thread views, and usage reporting are based on upstream 2.6.1. |
+| [Clawdius](https://github.com/cybercivizen/omarchy-clawdius) and [vinelt76’s fork](https://github.com/vinelt76/omarchy-clawdius) | cybercivizen and contributors. The island design, classic crab, calendar, and timers were adapted from the vinelt76 fork. |
+| [MyClawd](https://github.com/CodeChrisB/MyClawd) | CodeChrisB. Optional GIFs for working, thinking, resting, sleeping, and asking for input. |
+| [Clawd 400](https://github.com/khiqwq/clawd-400) | 风花叶 (khiqwq). Optional GIFs under CC BY 4.0. |
+| [Lucide](https://lucide.dev) | Lucide and Feather contributors. Icons. |
+| [dazed-16](https://github.com/dazed-16) | T3 Loupe and Clawdius integration. |
 
-Icons are from [Lucide](https://lucide.dev), under the ISC license; see [`THIRD_PARTY.md`](THIRD_PARTY.md).
+The source code is MIT-licensed. See [LICENSE](LICENSE) and [third-party notices](THIRD_PARTY.md). The optional artwork follows the terms of each pack. Clawd is Anthropic’s Claude Code mascot. This project is independent of T3 Tools, Omarchy, and Anthropic.
 
-T3 Loupe is an independent project, not affiliated with T3 Tools or Omarchy.
+[CHANGELOG.md](CHANGELOG.md) and [VALIDATION.md](VALIDATION.md) preserve the upstream release history.

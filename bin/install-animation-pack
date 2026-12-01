@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+pack=${1:-}
+case "$pack" in
+  myclawd | clawd-400) ;;
+  -h | --help)
+    printf '%s\n' "Usage: install-animation-pack {myclawd|clawd-400}"
+    exit 0
+    ;;
+  *)
+    printf '%s\n' "Usage: install-animation-pack {myclawd|clawd-400}" >&2
+    exit 2
+    ;;
+esac
+
+script_path=$(readlink -f -- "${BASH_SOURCE[0]}")
+assets=$(dirname -- "$script_path")/../assets/animations
+target=$assets/$pack
+stage=$(mktemp -d -- "$assets/.$pack.XXXXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+
+# Install the pack only after every upstream file has passed verification.
+files=()
+while IFS=$'\t' read -r source_pack name digest url; do
+  [[ "$source_pack" == "$pack" ]] || continue
+  curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+    --retry 2 --max-time 30 --max-filesize 1000000 --output "$stage/$name" --url "$url"
+  if ! printf '%s  %s\n' "$digest" "$stage/$name" | sha256sum --check --status; then
+    printf 'Checksum mismatch for %s/%s\n' "$pack" "$name" >&2
+    exit 1
+  fi
+  files+=("$name")
+done < "$assets/sources.tsv"
+
+if (( ${#files[@]} != 5 )); then
+  printf 'Incomplete source manifest for %s\n' "$pack" >&2
+  exit 1
+fi
+
+mkdir -p -- "$target"
+for name in "${files[@]}"; do
+  mv -- "$stage/$name" "$target/$name"
+done
+
+printf 'Installed the %s animation pack.\n' "$pack"

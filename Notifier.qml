@@ -22,15 +22,33 @@ QtObject {
     var settings = service ? service.settings : null
     if (!Notices.wanted(n, settings, service ? service.openPanels : 0)) return
     var shown = Notices.text(n, settings)
+    var key = n.envId && n.threadId ? n.envId + ":" + n.threadId : ""
+    deliver(n.kind, n.severity, key, shown.title, shown.body)
+  }
+
+  function timersElapsed(entries) {
+    var title = entries.length > 1 ? qsTr("Timers finished")
+      : entries[0].kind === "alarm" ? qsTr("Alarm") : qsTr("Timer finished")
+    deliver("timer_elapsed", "attention", "", title, entries.map(function(entry) { return entry.label }).join(" · "))
+  }
+
+  function deliver(kind, severity, key, title, details) {
+    var target = service ? service.widgetOnFocusedMonitor() : null
+    if (target && target.showNotice({
+      kind: kind, severity: severity, key: key,
+      title: title.replace(/\s+/g, " ").slice(0, 160),
+      body: details.replace(/\s+/g, " ").slice(0, 400)
+    })) return
+
     var argv = ["omarchy-notification-send", "--app-name", "T3 Loupe",
-      "-u", n.severity === "attention" ? "normal" : "low",
-      "-g", glyphs[n.severity] || glyphs.info,
-      safe(shown.title, 160)]
-    var body = safe(shown.body, 400)
+      "-u", severity === "attention" ? "normal" : "low",
+      "-g", glyphs[severity] || glyphs.info,
+      safe(title, 160)]
+    var body = safe(details, 400)
     if (body) argv.push(body)
     // The click carries only opaque ids.
-    if (n.envId && n.threadId) argv.push("--exec", "omarchy-shell", "-q", "ambitiousrealism.t3-loupe", "focus", n.envId + ":" + n.threadId)
-    else argv.push("--exec", "omarchy-shell", "-q", "ambitiousrealism.t3-loupe", "open")
+    if (key) argv.push("--exec", "omarchy-shell", "-q", "dazed-16.t3-loupe-clawdius", "focus", key)
+    else argv.push("--exec", "omarchy-shell", "-q", "dazed-16.t3-loupe-clawdius", kind === "timer_elapsed" ? "timers" : "open")
     Util.execArgv(argv)
   }
 

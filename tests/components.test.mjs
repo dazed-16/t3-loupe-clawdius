@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -13,8 +13,19 @@ import { join } from "node:path";
 const runner = ["/usr/lib/qt6/bin/qmltestrunner", "/usr/bin/qmltestrunner6", "/usr/bin/qmltestrunner"].find(existsSync);
 const root = new URL("../", import.meta.url).pathname;
 
+test("components: every QML type is registered for Quickshell", () => {
+  const folder = join(root, "components");
+  const declarations = readFileSync(join(folder, "qmldir"), "utf8").trim().split("\n");
+  const registered = declarations.map(line => line.trim().split(/\s+/).at(-1)).sort();
+  assert.deepEqual(registered, readdirSync(folder).filter(file => file.endsWith(".qml")).sort());
+});
+
 const COMMONS = {
-  "qmldir": "module qs.Commons\nsingleton Color 1.0 Color.qml\nsingleton Style 1.0 Style.qml\nsingleton Util 1.0 Util.qml\n",
+  "qmldir": "module qs.Commons\nsingleton Color 1.0 Color.qml\nsingleton Style 1.0 Style.qml\nsingleton Util 1.0 Util.qml\nsingleton I18n 1.0 I18n.qml\n",
+  "I18n.qml": `pragma Singleton
+import QtQuick
+QtObject { property string formatLocale: "en_US"; property bool rightToLeft: false; function formatNumber(value) { return String(value) } }
+`,
   // Records what the panel would run instead of running it.
   "Util.qml": `pragma Singleton
 import QtQuick
@@ -34,6 +45,7 @@ import QtQuick
 QtObject {
   property int cornerRadius: 0
   property int gapsOut: 5
+  property bool reduceMotion: false
   readonly property QtObject font: QtObject {
     property string family: "monospace"
     property string resolvedFamily: "monospace"
@@ -47,6 +59,8 @@ QtObject {
   }
   readonly property QtObject spacing: QtObject { property int controlHeight: 24; property int popupPadding: 12 }
   function space(px) { return Math.max(1, Math.round(px)) }
+  function spaceReal(px) { return px }
+  function duration(ms) { return reduceMotion ? 0 : ms }
   function hoverFillFor(f, a) { return Qt.rgba(f.r, f.g, f.b, 0.08) }
   function selectedFillFor(f, a) { return Qt.rgba(f.r, f.g, f.b, 0.18) }
 }
@@ -117,6 +131,14 @@ test("components: status callout, disconnected state, detail and row render the 
     for (const dir of ["components", "lib", "tests/qml", "qs/Commons", "qs/Ui"]) mkdirSync(join(tmp, dir), { recursive: true });
     for (const file of readdirSync(join(root, "components"))) copyFileSync(join(root, "components", file), join(tmp, "components", file));
     for (const file of readdirSync(join(root, "lib"))) copyFileSync(join(root, "lib", file), join(tmp, "lib", file));
+    // Exercise Qt's playback without depending on downloaded third-party artwork.
+    const gif = Buffer.from("R0lGODlhAgACAIEAANl3VwAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQACQAAACwAAAAAAgACAAAIBgABCAQQEAAh+QQBCwABACwAAAAAAgACAIEoJCMAAAAAAAAAAAAIBgABCAQQEAAh+QQBCgABACwAAAAAAgACAIHwtUUAAAAAAAAAAAAIBgABCAQQEAA7", "base64");
+    for (const line of readFileSync(join(root, "assets", "animations", "sources.tsv"), "utf8").trim().split("\n").slice(1)) {
+      const [pack, filename] = line.split("\t");
+      const folder = join(tmp, "assets", "animations", pack);
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(join(folder, filename), gif);
+    }
     copyFileSync(join(root, "ThreadsPanel.qml"), join(tmp, "ThreadsPanel.qml"));
     copyFileSync(join(root, "tests/qml/tst_components.qml"), join(tmp, "tests/qml/tst_components.qml"));
     for (const [name, text] of Object.entries(COMMONS)) writeFileSync(join(tmp, "qs/Commons", name), text);

@@ -4,10 +4,57 @@ import { loadQmlJs } from "./lib/qml-js.mjs";
 
 const Store = loadQmlJs(new URL("../lib/Store.js", import.meta.url).pathname);
 const Format = loadQmlJs(new URL("../lib/Format.js", import.meta.url).pathname);
+const Island = loadQmlJs(new URL("../lib/IslandModel.js", import.meta.url).pathname);
+const Calendar = loadQmlJs(new URL("../lib/Calendar.js", import.meta.url).pathname);
+const Timers = loadQmlJs(new URL("../lib/Timers.js", import.meta.url).pathname);
 
 const r = (id, state, extra = {}) => ({ key: "e:" + id, envId: "e", id, parentId: "", state, settled: false, project: "P", title: id, branch: "", model: "", provider: "", rawStatus: "completed", completedAt: 0, ...extra });
 const ids = (list) => Array.from(list, (x) => (x.kind === "idle-line" ? `[idle ${x.count}${x.open ? " open" : ""}]` : x.kind === "section" ? `§${x.label} ${x.count}` : x.id));
 const rowIds = (list) => Array.from(list).filter((x) => !x.kind).map((x) => x.id);
+
+test("calendar shows ISO weeks across the new year and highlights today", () => {
+  const weeks = Calendar.monthGrid(2021, 0, "2021-01-01");
+  assert.equal(weeks.length, 6);
+  assert.equal(weeks[0].week, 53);
+  assert.equal(weeks[1].week, 1);
+  assert.equal(weeks[0].days[4].today, true);
+  assert.equal(weeks[0].days[0].inMonth, false);
+});
+
+test("saved countdowns can be recovered and each due timer is removed once", () => {
+  const timer = { id: "abc", kind: "timer", label: "5 min", len: 300000, at: 400000 };
+  const alarm = { id: "xyz", kind: "alarm", label: "Alarm 12:00", len: 600000, at: 700000 };
+  const loaded = Timers.readTimers(JSON.stringify([timer, timer, { ...alarm, at: "invalid" }, alarm]));
+  assert.deepEqual(Array.from(loaded, entry => entry.id), ["abc", "xyz"]);
+  const result = Timers.partition(loaded, timer.at);
+  assert.deepEqual(Array.from(result.due, entry => entry.id), ["abc"]);
+  assert.deepEqual(Array.from(Timers.partition(result.remaining, timer.at).due), []);
+  const late = new Date(2026, 0, 1, 15).getTime();
+  assert.equal(Timers.nextClock(14 * 60, late), new Date(2026, 0, 2, 14).getTime());
+});
+
+test("island keeps its current worker, then makes room for an approval or recent completion", () => {
+  const now = 100_000;
+  const rows = [r("other", "working"), r("current", "working"), r("child", "input", { parentId: "current" }),
+    r("stale-failure", "failed", { completedAt: now - 35_000 })];
+  assert.equal(Island.overview(rows, now, "e:current").lead.id, "current");
+  assert.deepEqual(rowIds(Island.overview(rows, now, "e:current").rail), ["other", "stale-failure"]);
+  const done = r("finished", "idle", { completedAt: now - 2000, lastRunMs: 9000 });
+  assert.equal(Island.overview([...rows, done], now, "e:current").lead.id, "finished");
+  assert.equal(Island.overview([...rows, done, r("approval", "input")], now, "e:current").lead.id, "approval");
+});
+
+test("island distinguishes typing, thinking, sleeping and a recently finished run", () => {
+  const now = 100_000;
+  const work = r("work", "working", { activeSince: now - 10_000 });
+  assert.equal(Island.pose(work, { activity: [{ icon: "terminal", status: "running" }] }, now), "typing");
+  assert.equal(Island.pose(work, { activity: [{ icon: "brain", status: "running" }] }, now), "thinking");
+  assert.equal(Island.pose(work, { activity: [] }, now), "thinking");
+  assert.equal(Island.pose(r("limit", "limited"), null, now), "sleep");
+  const done = r("done", "review", { completedAt: now, lastRunMs: 8000 });
+  assert.equal(Island.barPose(done, null, now + 3499, true), "done");
+  assert.equal(Island.barPose(done, null, now + 3500, true), "idle");
+});
 
 test("inbox shows only what needs you; active adds what is in progress; children follow parents", () => {
   const rows = [r("a", "input"), r("b", "working"), r("c", "review"), r("k", "working", { parentId: "b" }), r("z", "idle", { settled: true })];
