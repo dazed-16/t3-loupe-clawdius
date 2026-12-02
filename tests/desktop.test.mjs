@@ -26,17 +26,20 @@ esac
 printf '%s\\n' "gtk-launch $*" >> "$LOUPE_TEST_LOG"
 `, { mode: 0o755 });
   const launcher = new URL("../bin/focus-t3", import.meta.url).pathname;
-  function run(windows) {
+  function run(windows, args = [], status = 0) {
     writeFileSync(log, "");
-    const result = spawnSync(launcher, [], { env: { ...process.env, PATH: dir + ":" + process.env.PATH,
+    const result = spawnSync(launcher, args, { env: { ...process.env, PATH: dir + ":" + process.env.PATH,
       LOUPE_TEST_LOG: log, LOUPE_TEST_WINDOWS: JSON.stringify(windows) }, encoding: "utf8" });
-    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.status, status, result.stderr);
     return readFileSync(log, "utf8");
   }
   const browser = { class: "chromium", title: "T3 Code", address: "0x456" };
   const t3 = { class: "com.t3tools.T3Code", address: "0x123" };
   assert.match(run([browser, t3]), /^hyprctl eval .*address:0x123.*\n$/);
   assert.equal(run([browser]), "gtk-launch t3code\n");
+  assert.equal(run([t3], ["env-1", "thread:provider%3Achild"]),
+    "gtk-launch t3code t3code://threads/env-1/thread%3Aprovider%253Achild\n");
+  assert.equal(run([t3], ["env-1", "../another"], 2), "");
 });
 
 test("notifications: generic text by default; details only when opted in", () => {

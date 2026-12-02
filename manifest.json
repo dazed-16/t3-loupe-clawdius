@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "dazed-16",
   "license": "MIT",
-  "description": "Read-only T3 Code monitoring with the Clawdius island, calendar, timers, and animated crab.",
+  "description": "Read-only T3 Code monitoring with the Clawdius island, live subagents, Spotify now playing, and animated crab.",
   "kinds": [
     "bar-widget",
     "service"

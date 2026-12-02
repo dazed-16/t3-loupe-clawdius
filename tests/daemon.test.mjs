@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { chmodSync, mkdtempSync, symlinkSync, writeFileSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, symlinkSync, writeFileSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -276,6 +276,7 @@ test("thread watch: activity trail, pending command text, context, sequence dedu
   } });
   let d = w.detail();
   assert.deepEqual(d.activity.map((a) => a.icon), ["brain", "terminal", "message-circle"]);
+  assert.equal(d.currentTool, "Command", "running command shows a generic type label without exposing its input");
   assert.equal(d.pending.length, 1);
   assert.equal(d.pending[0].prompt, "rm -rf build && make", "falls back to the running command's input");
   assert.deepEqual(d.pending[0].options, ["Allow", "Decline"]);
@@ -323,9 +324,10 @@ test("the t3-loupe command runs from a symlink on PATH and uses settings.json's 
   assert.notEqual(pinned.status, 0);
 });
 
-test("no tracked text file names a real tailnet host", () => {
+test("no project text file names a real tailnet host", () => {
   const root = new URL("../", import.meta.url).pathname;
-  const files = execFileSync("git", ["ls-files"], { cwd: root, encoding: "utf8" }).split("\n").filter((f) => /\.(md|ts|js|mjs|qml|json)$/.test(f));
+  const files = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"], { cwd: root, encoding: "utf8" })
+    .split("\0").filter((f) => /\.(md|ts|js|mjs|qml|json)$/.test(f) && existsSync(join(root, f)));
   const leaks = files.filter((f) => /\btail[0-9a-f]{6}\.ts\.net\b/.test(readFileSync(join(root, f), "utf8")));
   assert.deepEqual(leaks, []);
 });

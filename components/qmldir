@@ -7,7 +7,7 @@ CompactRow 1.0 CompactRow.qml
 DetailView 1.0 DetailView.qml
 FilterField 1.0 FilterField.qml
 IconButton 1.0 IconButton.qml
-IslandCalendar 1.0 IslandCalendar.qml
+IslandAgents 1.0 IslandAgents.qml
 IslandCrab 1.0 IslandCrab.qml
 IslandHome 1.0 IslandHome.qml
 IslandLimits 1.0 IslandLimits.qml
@@ -15,7 +15,7 @@ IslandPalette 1.0 IslandPalette.qml
 IslandPanel 1.0 IslandPanel.qml
 IslandPill 1.0 IslandPill.qml
 IslandPopup 1.0 IslandPopup.qml
-IslandTimers 1.0 IslandTimers.qml
+IslandMusic 1.0 IslandMusic.qml
 IdleLine 1.0 IdleLine.qml
 LucideIcon 1.0 LucideIcon.qml
 Meter 1.0 Meter.qml
@@ -35,4 +35,3 @@ ElidedText 1.0 ElidedText.qml
 Sentence 1.0 Sentence.qml
 Rail 1.0 Rail.qml
 LoupeScrollBar 1.0 LoupeScrollBar.qml
-ToolTimers 1.0 ToolTimers.qml

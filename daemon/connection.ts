@@ -2,6 +2,7 @@
 //   resolve URL (SSH forward) → descriptor (pinned id) → session check → ws ticket
 //   → /ws: subscribeShell (+ resume cursor), subscribeServerConfig, subscribeThread per watched thread.
 // Falls back to HTTP polling while the socket cannot be established; keeps last-good rows as stale.
+import { createHash } from "node:crypto";
 import type { Environment } from "./config.ts";
 import { type Notice, TransitionDetector } from "./events.ts";
 import { getDescriptor, requestJson } from "./http.ts";
@@ -20,6 +21,7 @@ export interface UsageWindow { label: string; kind: string; usedPercent: number;
 export interface ProviderView {
   id: string; name: string; driver: string; status: string; auth: string;
   version: string; windows: UsageWindow[]; checkedAt: number | null;
+  usageAccountKey?: string;
 }
 
 export interface EnvironmentView {
@@ -263,25 +265,29 @@ export class EnvironmentConnection {
     this.providers = providers
       .filter((p: any) => isObject(p) && p.enabled !== false && p.status !== "disabled")
       .slice(0, 16)
-      .map((p: any) => ({
-        id: clean(p.instanceId, 40),
-        name: clean(p.displayName, 40) || clean(p.instanceId, 40),
-        driver: clean(p.driver, 30),
-        status: clean(p.status, 16),
-        auth: clean(p.auth?.status, 20),
-        version: clean(p.version, 30),
-        checkedAt: ms(p.usageLimits?.checkedAt),
-        windows: (Array.isArray(p.usageLimits?.windows) ? p.usageLimits.windows : [])
-          .filter((w: any) => isObject(w) && Number.isFinite(w.usedPercent))
-          .slice(0, 4)
-          .map((w: any) => ({
-            label: clean(w.label, 24),
-            kind: clean(w.kind, 16),
-            usedPercent: Math.max(0, Math.min(100, w.usedPercent)),
-            resetsAt: ms(w.resetsAt),
-            durationMins: Number.isFinite(w.windowDurationMins) ? w.windowDurationMins : 0,
-          })),
-      }));
+      .map((p: any) => {
+        const fingerprint = clean(p.usageLimits?.credentialFingerprint, 180);
+        return {
+          id: clean(p.instanceId, 40),
+          name: clean(p.displayName, 40) || clean(p.instanceId, 40),
+          driver: clean(p.driver, 30),
+          status: clean(p.status, 16),
+          auth: clean(p.auth?.status, 20),
+          version: clean(p.version, 30),
+          checkedAt: ms(p.usageLimits?.checkedAt),
+          usageAccountKey: fingerprint ? createHash("sha256").update(fingerprint).digest("hex") : undefined,
+          windows: (Array.isArray(p.usageLimits?.windows) ? p.usageLimits.windows : [])
+            .filter((w: any) => isObject(w) && Number.isFinite(w.usedPercent))
+            .slice(0, 4)
+            .map((w: any) => ({
+              label: clean(w.label, 24),
+              kind: clean(w.kind, 16),
+              usedPercent: Math.max(0, Math.min(100, w.usedPercent)),
+              resetsAt: ms(w.resetsAt),
+              durationMins: Number.isFinite(w.windowDurationMins) ? w.windowDurationMins : 0,
+            })),
+        };
+      });
   }
 
   private startPolling() {
@@ -316,12 +322,22 @@ export class EnvironmentConnection {
     }
   }
 
+  private applyWatchDetail(row: Row, detail: Detail) {
+    row.activity = detail.activity;
+    row.currentTool = detail.currentTool;
+    row.watchedSubagents = detail.subagents
+      .filter((agent) => ["pending", "running", "waiting"].includes(agent.status))
+      .map(({ id, childThreadId, title, status, provider, model }) => ({ id, childThreadId, title, status, provider, model }));
+  }
+
   /** Recompute rows from the replica, merge live activity, detect transitions, adjust watches. */
   private refresh() {
     const rows = buildRows(this.env.environmentId, this.store.threads.values(), this.store.projects);
     for (const row of rows) {
       const slot = this.watches.get(row.id);
-      if (slot?.watch.synchronized || (slot && slot.watch.sequence >= 0)) row.activity = slot.watch.detail().activity;
+      if (slot?.watch.synchronized || (slot && slot.watch.sequence >= 0)) {
+        this.applyWatchDetail(row, slot.watch.detail());
+      }
     }
     for (const n of this.detector.diff(rows, this.env.label, this.store.synchronized)) this.onNotice(n);
     this.rows = rows;
@@ -363,8 +379,12 @@ export class EnvironmentConnection {
         for (const v of values) changed = slot.watch.apply(v) || changed;
         if (!changed) return;
         const row = this.rows.find((r) => r.id === threadId);
-        if (row) row.activity = slot.watch.detail().activity;
-        if (slot.pinnedUntil > Date.now()) this.onDetail(threadId, slot.watch.detail());
+        const pinned = slot.pinnedUntil > Date.now();
+        if (row || pinned) {
+          const detail = slot.watch.detail();
+          if (row) this.applyWatchDetail(row, detail);
+          if (pinned) this.onDetail(threadId, detail);
+        }
         this.onChange();
       },
       onExit: () => { if (this.socket === socket) slot.requestId = null; },

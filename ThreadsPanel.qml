@@ -16,9 +16,11 @@ Item {
   property bool opened: false
   property string animationPack: "classic"
   property bool keyboardAvailable: true
+  property bool showFooter: true
   property var notice: null
   readonly property bool noticeHovered: noticeCard.hovered
   readonly property alias keyCatcher: keys
+  property Item searchReturnFocus: keys
   // For tests: the list, its pinned heading and the legend.
   readonly property Item listView: list
   readonly property var pinnedHeading: sticky.heading
@@ -120,6 +122,8 @@ Item {
   // Two-pane selection: the thread shown on the right. Always the item under the cursor.
   property string selectedKey: ""
   readonly property var selectedRow: service && selectedKey ? service.rowByKey(selectedKey) : null
+  readonly property var currentThread: centered ? selectedRow
+    : cursor >= 0 && cursor < visible_.length && !visible_[cursor].kind ? visible_[cursor] : null
   // The cursor sits on an item, not a position: when the list reorders it follows that item.
   property string cursorKey: ""
   onCursorChanged: syncSelection(true)
@@ -359,10 +363,11 @@ Item {
 
   function act(row, action) {
     if (action === "focus") {
-      // Focus the T3 window through Hyprland (by window class). The t3code:// URL handler is
-      // unreliable here: xdg-open can fall back to the browser, and the registered handler
-      // can point at a stale AppImage after an update.
-      if (service) Util.execArgv([service.pluginDir + "/bin/focus-t3"])
+      if (service) {
+        var command = [service.pluginDir + "/bin/focus-t3"]
+        if (row && row.envId && row.id) command.push(row.envId, row.id)
+        Util.execArgv(command)
+      }
       root.closeRequested()
     } else if (action === "pr" && row.pr && row.pr.url) {
       Qt.openUrlExternally(row.pr.url)
@@ -421,7 +426,7 @@ Item {
       else if ((t === "+" || t === "=") && root.service) root.service.stepTextSize(1)
       else if ((t === "-" || t === "_") && root.service) root.service.stepTextSize(-1)
       else if (t === "r" && root.service) root.service.refresh()
-      else if (t === "o") root.act(root.cursor >= 0 ? root.visible_[root.cursor] : null, "focus")
+      else if (t === "o") root.act(root.currentThread, "focus")
       else if ((t === "d" || t === "u") && detailPane.item) detailPane.item.page(t === "d" ? 1 : -1)
       else if (t === "p" || t === "c") {
         var target = root.centered ? root.selectedRow : (root.cursor >= 0 && !root.visible_[root.cursor].kind ? root.visible_[root.cursor] : null)
@@ -465,10 +470,15 @@ Item {
           spinning: root.service && root.service.counts.busy > 0
           reduceMotion: root.reduceMotion
           offline: root.service && !root.service.known
-          centerText: root.service && root.service.known ? "" : "—"
-          textColor: root.colors.text
-          fontFamily: root.fontFamily
-          fontSize: Typo.bodySmall
+          Clawd {
+            anchors.centerIn: parent
+            unit: (headRing.diameter - 2 * headRing.thickness - 2) / 18
+            animationPack: root.animationPack
+            allowWide: false
+            thoughts: false
+            mood: headRing.offline ? "sleep" : root.needCount > 0 ? "waiting" : headRing.spinning ? "typing" : "idle"
+            animate: root.opened && !root.reduceMotion && !Style.reduceMotion
+          }
         }
 
         Column {
@@ -487,7 +497,7 @@ Item {
             Text {
               id: title
               anchors.verticalCenter: parent.verticalCenter
-              text: "T3 Loupe"
+              text: qsTr("Clawd Watch")
               textFormat: Text.PlainText
               color: root.colors.text
               font.family: root.fontFamily
@@ -767,7 +777,7 @@ Item {
           radius: Style.cornerRadius
           padding: Style.space(8)
           onEdited: function(t) { root.query = t }
-          onFinished: keys.forceActiveFocus()
+          onFinished: root.searchReturnFocus.forceActiveFocus()
           onClicked: forceActiveFocus()
           Behavior on width { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
         }
@@ -1132,6 +1142,8 @@ Item {
 
     Column {
       id: footer
+      visible: root.showFooter
+      height: visible ? implicitHeight : 0
       anchors.bottom: parent.bottom
       width: parent.width
       spacing: Style.space(9)

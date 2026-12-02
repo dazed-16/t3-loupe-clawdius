@@ -5,33 +5,10 @@ import { loadQmlJs } from "./lib/qml-js.mjs";
 const Store = loadQmlJs(new URL("../lib/Store.js", import.meta.url).pathname);
 const Format = loadQmlJs(new URL("../lib/Format.js", import.meta.url).pathname);
 const Island = loadQmlJs(new URL("../lib/IslandModel.js", import.meta.url).pathname);
-const Calendar = loadQmlJs(new URL("../lib/Calendar.js", import.meta.url).pathname);
-const Timers = loadQmlJs(new URL("../lib/Timers.js", import.meta.url).pathname);
 
 const r = (id, state, extra = {}) => ({ key: "e:" + id, envId: "e", id, parentId: "", state, settled: false, project: "P", title: id, branch: "", model: "", provider: "", rawStatus: "completed", completedAt: 0, ...extra });
 const ids = (list) => Array.from(list, (x) => (x.kind === "idle-line" ? `[idle ${x.count}${x.open ? " open" : ""}]` : x.kind === "section" ? `§${x.label} ${x.count}` : x.id));
 const rowIds = (list) => Array.from(list).filter((x) => !x.kind).map((x) => x.id);
-
-test("calendar shows ISO weeks across the new year and highlights today", () => {
-  const weeks = Calendar.monthGrid(2021, 0, "2021-01-01");
-  assert.equal(weeks.length, 6);
-  assert.equal(weeks[0].week, 53);
-  assert.equal(weeks[1].week, 1);
-  assert.equal(weeks[0].days[4].today, true);
-  assert.equal(weeks[0].days[0].inMonth, false);
-});
-
-test("saved countdowns can be recovered and each due timer is removed once", () => {
-  const timer = { id: "abc", kind: "timer", label: "5 min", len: 300000, at: 400000 };
-  const alarm = { id: "xyz", kind: "alarm", label: "Alarm 12:00", len: 600000, at: 700000 };
-  const loaded = Timers.readTimers(JSON.stringify([timer, timer, { ...alarm, at: "invalid" }, alarm]));
-  assert.deepEqual(Array.from(loaded, entry => entry.id), ["abc", "xyz"]);
-  const result = Timers.partition(loaded, timer.at);
-  assert.deepEqual(Array.from(result.due, entry => entry.id), ["abc"]);
-  assert.deepEqual(Array.from(Timers.partition(result.remaining, timer.at).due), []);
-  const late = new Date(2026, 0, 1, 15).getTime();
-  assert.equal(Timers.nextClock(14 * 60, late), new Date(2026, 0, 2, 14).getTime());
-});
 
 test("island keeps its current worker, then makes room for an approval or recent completion", () => {
   const now = 100_000;
@@ -559,4 +536,31 @@ test("a plan's block says when it was proposed; its next step says where to read
   const plan = Store.statusCallout(r("p", "plan", { completedAt: now - 4 * 60_000, lastRunMs: 360_000 }), now, false);
   assert.equal(plan.body, "Proposed 4m ago after a 6m 00s run");
   assert.match(plan.next, /Read it in T3/);
+});
+
+test("usage accounts merge matching server aliases without combining separate accounts", () => {
+  const windows = (percent, resetsAt = 1_800_000_000_000) => [
+    { label: "Session", kind: "session", durationMins: 300, usedPercent: percent, resetsAt },
+    { label: "Weekly", kind: "weekly", durationMins: 10080, usedPercent: percent + 1, resetsAt: resetsAt + 100000 }
+  ];
+  const service = { id: "service", state: "live", providers: [
+    { name: "Codex - Diego", driver: "codex", windows: windows(53), checkedAt: 30 },
+    { name: "Codex - Instituto", driver: "codex", windows: windows(0), checkedAt: 10 },
+    { name: "Claude", driver: "claudeAgent", windows: windows(26), checkedAt: 10 },
+  ] };
+  const desktop = { id: "desktop", state: "live", providers: [
+    { name: "Codex", driver: "codex", windows: windows(0), checkedAt: 20 },
+    { name: "Claude", driver: "claudeAgent", windows: windows(26), checkedAt: 20 },
+  ] };
+  const accounts = Island.providers([service, desktop]);
+  assert.deepEqual(Array.from(accounts, entry => entry.provider.name), ["Codex - Diego", "Codex - Instituto", "Claude"]);
+  assert.equal(accounts[1].provider.checkedAt, 20);
+  assert.equal(accounts[1].sources.length, 2);
+
+  service.providers[1].usageAccountKey = "one";
+  desktop.providers[0].usageAccountKey = "two";
+  assert.equal(Island.providers([service, desktop]).length, 4);
+  desktop.providers[0].usageAccountKey = "one";
+  desktop.providers[0].windows = windows(12);
+  assert.equal(Island.providers([service, desktop]).length, 3);
 });

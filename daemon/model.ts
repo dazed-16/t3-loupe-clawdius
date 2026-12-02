@@ -48,6 +48,8 @@ export interface Row {
   envId: string;
   id: string;
   parentId: string;   // root thread id for subagents, else ""
+  subagent: boolean;  // retained when an active child has no included root
+  subagentTasks: Array<{ taskId: string; title: string; provider: string; model: string; childThreadId: string }>;
   title: string;
   projectId: string;
   project: string;
@@ -80,6 +82,8 @@ export interface Row {
   activeChildren: number;
   /** Live activity trail (only for threads with an open thread subscription). */
   activity: Activity[];
+  currentTool: string;
+  watchedSubagents?: { id: string; childThreadId: string; title: string; status: string; provider: string; model: string }[];
 }
 
 /**
@@ -190,6 +194,14 @@ export function toRow(envId: string, t: Record<string, any>, projects: Map<strin
     envId,
     id: idOf(t.id),
     parentId: isSubagent ? idOf(lineage.rootThreadId || lineage.parentThreadId) : "",
+    subagent: isSubagent,
+    subagentTasks: (Array.isArray(t.pendingBackgroundTasks) ? t.pendingBackgroundTasks : [])
+      .filter((task: any) => isObject(task) && task.kind === "subagent")
+      .slice(0, 12)
+      .map((task: any) => ({
+        taskId: idOf(task.taskId), title: clean(task.description, 120) || "Subagent task",
+        provider: clean(task.providerInstanceId, 40), model: clean(task.model, 60), childThreadId: idOf(task.childThreadId),
+      })),
     title: clean(t.title, 140) || "Untitled thread",
     projectId: idOf(t.projectId),
     project: clean(project?.title ?? project?.name, 60) || "Project",
@@ -221,6 +233,7 @@ export function toRow(envId: string, t: Record<string, any>, projects: Map<strin
     childCount: 0,
     activeChildren: 0,
     activity: [],
+    currentTool: "",
   };
 }
 
@@ -276,8 +289,8 @@ export function buildRows(envId: string, threads: Iterable<Record<string, any>>,
   for (const root of roots) {
     const kids = children.get(root.id) ?? [];
     root.childCount = kids.length;
-    root.activeChildren = kids.filter((k) => BUSY.has(k.state) || ATTENTION.has(k.state)).length;
-    if (!keepRoot(root) && root.activeChildren === 0) continue;
+    root.activeChildren = kids.filter((k) => BUSY.has(k.state) || k.state === "input" || k.state === "plan").length;
+    if (!keepRoot(root) && !root.activeChildren && !kids.some((k) => ATTENTION.has(k.state))) continue;
     out.push(root);
     const shown = kids
       .filter((k) => BUSY.has(k.state) || ATTENTION.has(k.state) || (k.updatedAt ?? 0) > now - CHILD_RECENT)

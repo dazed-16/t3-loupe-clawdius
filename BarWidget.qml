@@ -71,15 +71,16 @@ Panel {
     if (key !== previousThread) previousThread = key
   }
 
+  property bool keyboardWindowCreated: false
+  property string keyboardView: ""
   property string pendingFocus: ""
   property var currentNotice: null
   property bool hoverOpen: false
   property bool islandPinned: false
   readonly property bool islandOpen: hoverOpen || islandPinned
-  readonly property bool canHoverOpen: crabDisplay && visible && !opened && !islandPinned && !!bar && !!screenObj
+  readonly property bool canHoverOpen: crabDisplay && visible && !opened && !keyboardView && !islandPinned && !!bar && !!screenObj
   readonly property bool popupHovered: noticePopup.open && noticePopup.containsMouse
   readonly property bool pointerOverTrigger: button.tooltipHovered || (clockZone.overClock && !launcher.tooltipHovered)
-  property string pendingUtility: ""
 
   IslandPalette {
     id: clawPalette
@@ -90,6 +91,7 @@ Panel {
 
   // Called by the service for notification clicks / IPC.
   function openAt(key) {
+    keyboardView = ""
     dismissNotice()
     closeIsland()
     if (!opened) {
@@ -100,13 +102,9 @@ Panel {
     }
   }
 
-  function openSearch() {
-    openAt("")
-    searchFocus.restart()
-  }
-
   function showNotice(notice) {
     if (!crabDisplay || !visible || !bar || !screenObj) return false
+    if (keyboardView) return false
     if (!opened && bar.activePopout && bar.activePopout !== noticeOwner) return false
     if (currentNotice && currentNotice.severity === "attention" && notice.severity !== "attention") return false
     noticePopup.preview = islandOpen
@@ -122,31 +120,28 @@ Panel {
 
   function activateNotice() {
     if (!currentNotice) return
-    if (currentNotice.kind === "timer_elapsed") {
-      dismissNotice()
-      openUtility("timers")
-    } else {
-      openAt(currentNotice.key)
+    openAt(currentNotice.key)
+  }
+
+  function openKeyboardView(view) {
+    if (keyboardView === view) {
+      keyboardView = ""
+      return
     }
-  }
-
-  function openUtility(view) {
     if (opened) close()
-    pendingUtility = view
-    noticePopup.preview = true
-    islandPinned = true
-    applyUtility()
-  }
-
-  function applyUtility() {
-    if (!pendingUtility || !previewLoader.item) return
-    previewLoader.item.view = pendingUtility
-    pendingUtility = ""
-  }
-
-  function launchT3() {
     noticeOwner.close()
-    Util.execArgv([launcherPath])
+    keyboardWindowCreated = true
+    keyboardView = view
+  }
+
+  function launchT3(row) {
+    var thread = row || (opened && content ? content.currentThread : null) || islandOverview.lead
+    var command = [launcherPath]
+    if (thread && thread.envId && thread.id) command.push(thread.envId, thread.id)
+    keyboardView = ""
+    if (opened) close()
+    noticeOwner.close()
+    Util.execArgv(command)
   }
 
   function updateHover() {
@@ -170,12 +165,12 @@ Panel {
   }
 
   function closeIsland() {
-    pendingUtility = ""
     islandPinned = false
     closeHover()
   }
 
   function toggleIsland() {
+    keyboardView = ""
     if (opened) close()
     if (islandPinned) {
       closeIsland()
@@ -186,7 +181,10 @@ Panel {
   }
 
   onCrabDisplayChanged: if (!crabDisplay) noticeOwner.close()
-  onVisibleChanged: if (!visible) noticeOwner.close()
+  onVisibleChanged: if (!visible) {
+    keyboardView = ""
+    noticeOwner.close()
+  }
   onCanHoverOpenChanged: updateHover()
   onPopupHoveredChanged: updateHover()
   onPointerOverTriggerChanged: updateHover()
@@ -194,7 +192,10 @@ Panel {
   onCurrentNoticeChanged: if (currentNotice) noticePopup.lastNotice = currentNotice
   onOpenedChanged: {
     if (service) service.openPanels = Math.max(0, service.openPanels + (opened ? 1 : -1))
-    if (opened) closeIsland()
+    if (opened) {
+      keyboardView = ""
+      closeIsland()
+    }
     if (!opened) dismissNotice()
     if (opened && pendingFocus) {
       var key = pendingFocus
@@ -229,7 +230,7 @@ Panel {
     crabMood: crab.mood, crabColor: String(crab.color), spritePixels: crab.pixels.length, spriteStep: crab.step,
     animationPack: animationPack, usingPack: crab.usingPack, animationFrame: crab.animationFrame, animationFrames: crab.animationFrames,
     hoverOpen: hoverOpen, popupOpen: noticePopup.open, pinned: opened, islandPinned: islandPinned,
-    pointerOverBar: pointerOverTrigger, pointerOverPopup: popupHovered,
+    pointerOverBar: pointerOverTrigger, pointerOverPopup: popupHovered, keyboardView: keyboardView,
     islandView: previewLoader.item ? previewLoader.item.view : "", islandProgress: noticePopup.progress,
     launcherVisible: launcher.visible, launcherWidth: launcher.width
   })
@@ -538,11 +539,7 @@ Panel {
     onTriggered: if (!root.pointerOverTrigger && !root.popupHovered) root.closeHover()
   }
 
-  Timer {
-    id: searchFocus
-    interval: 140
-    onTriggered: if (root.opened && root.content) root.content.focusSearch()
-  }
+
 
   Timer {
     id: noticeExpiry
@@ -589,7 +586,6 @@ Panel {
       id: previewLoader
       anchors.fill: parent
       active: noticePopup.preview && noticePopup.visible
-      onLoaded: root.applyUtility()
       sourceComponent: IslandPanel {
         palette: clawPalette
         service: root.service
@@ -602,9 +598,53 @@ Panel {
         onCloseRequested: root.closeIsland()
         onThreadRequested: key => root.openAt(key)
         onFullRequested: root.openAt("")
-        onSearchRequested: root.openSearch()
         onNoticeActivated: root.activateNotice()
         onNoticeDismissed: root.dismissNotice()
+      }
+    }
+  }
+
+  QtObject {
+    id: keyboardOwner
+    function close() { root.keyboardView = "" }
+  }
+
+  Loader {
+    active: root.keyboardWindowCreated
+    sourceComponent: CenteredWindow {
+      id: keyboardWindow
+      open: root.keyboardView !== ""
+      bar: root.bar
+      owner: keyboardOwner
+      screen: root.screenObj
+      colors: root.theme ? root.theme.popup : ({})
+      reduceMotion: root.reduceMotion
+      onDismissRequested: keyboardOwner.close()
+      onOpenChanged: if (open) Qt.callLater(function() { if (open) keyboardIsland.forceActiveFocus() })
+
+      IslandPanel {
+        id: keyboardIsland
+        anchors.fill: parent
+        palette: clawPalette
+        service: root.service
+        overview: root.islandOverview
+        animationPack: root.animationPack
+        active: root.keyboardView !== ""
+        pinned: true
+        keyboardMode: true
+        availableHeight: keyboardWindow.card.tallest - 2 * keyboardWindow.padding
+        reduceMotion: root.reduceMotion
+        onCloseRequested: keyboardOwner.close()
+        onThreadRequested: key => root.openAt(key)
+        onFullRequested: root.openAt("")
+        onLaunchRequested: row => root.launchT3(row)
+        Component.onCompleted: if (root.keyboardView) view = root.keyboardView
+        Connections {
+          target: root
+          function onKeyboardViewChanged() {
+            if (root.keyboardView) keyboardIsland.view = root.keyboardView
+          }
+        }
       }
     }
   }

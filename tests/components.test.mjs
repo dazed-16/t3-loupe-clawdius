@@ -128,7 +128,7 @@ Text {
 test("components: status callout, disconnected state, detail and row render the right words", { skip: runner ? false : "qmltestrunner not installed" }, () => {
   const tmp = mkdtempSync(join(tmpdir(), "loupe-components-"));
   try {
-    for (const dir of ["components", "lib", "tests/qml", "qs/Commons", "qs/Ui"]) mkdirSync(join(tmp, dir), { recursive: true });
+    for (const dir of ["components", "lib", "tests/qml", "qs/Commons", "qs/Ui", "Quickshell/Services/Mpris"]) mkdirSync(join(tmp, dir), { recursive: true });
     for (const file of readdirSync(join(root, "components"))) copyFileSync(join(root, "components", file), join(tmp, "components", file));
     for (const file of readdirSync(join(root, "lib"))) copyFileSync(join(root, "lib", file), join(tmp, "lib", file));
     // Exercise Qt's playback without depending on downloaded third-party artwork.
@@ -143,6 +143,12 @@ test("components: status callout, disconnected state, detail and row render the 
     copyFileSync(join(root, "tests/qml/tst_components.qml"), join(tmp, "tests/qml/tst_components.qml"));
     for (const [name, text] of Object.entries(COMMONS)) writeFileSync(join(tmp, "qs/Commons", name), text);
     for (const [name, text] of Object.entries(UI)) writeFileSync(join(tmp, "qs/Ui", name), text);
+    const mpris = join(tmp, "Quickshell/Services/Mpris");
+    writeFileSync(join(mpris, "qmldir"), "module Quickshell.Services.Mpris\nsingleton Mpris 1.0 Mpris.qml\n");
+    writeFileSync(join(mpris, "Mpris.qml"), `pragma Singleton
+import QtQuick
+QtObject { readonly property QtObject players: QtObject { property var values: [] } }
+`);
     const result = spawnSync(runner, ["-import", tmp, "-input", join(tmp, "tests/qml")], {
       env: { ...process.env, QT_QPA_PLATFORM: "offscreen", QML_DISABLE_DISK_CACHE: "1" },
       encoding: "utf8",

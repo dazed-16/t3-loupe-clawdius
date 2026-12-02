@@ -2,6 +2,7 @@ import QtQuick
 import qs.Commons
 import "../lib/Format.js" as Format
 import "../lib/Store.js" as Store
+import "../lib/IslandModel.js" as Island
 
 // Provider usage limits beside their heading, as one grid: a row per provider, a column per kind
 // of window, the same columns for every row.
@@ -45,26 +46,7 @@ Row {
 
   // Providers repeat across machines when they share an account; show each once,
   // preferring the freshest usage reading.
-  readonly property var providers: {
-    var seen = {}
-    var out = []
-    for (var i = 0; i < environments.length; i++) {
-      var env = environments[i]
-      if (env.state !== "live" && env.state !== "polling") continue
-      for (var j = 0; j < env.providers.length; j++) {
-        var p = env.providers[j]
-        var key = p.driver + ":" + p.name
-        var prev = seen[key]
-        if (prev !== undefined) {
-          if ((p.checkedAt || 0) > (out[prev].checkedAt || 0)) out[prev] = p
-          continue
-        }
-        seen[key] = out.length
-        out.push(p)
-      }
-    }
-    return out
-  }
+  readonly property var providers: Island.providerAccounts(environments).map(function(account) { return account.provider })
   readonly property var metered: providers.filter(function(p) { return p.windows.length > 0 })
   readonly property var plain: providers.filter(function(p) { return p.windows.length === 0 })
   readonly property bool hasMetered: metered.length > 0

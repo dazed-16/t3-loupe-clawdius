@@ -1,6 +1,22 @@
 #!/bin/bash
-# Focus the running T3 Code desktop window, or start the registered desktop app.
+# Open a T3 chat by environment and thread ID, or focus the desktop app.
 set -u
+
+if (( $# )); then
+  valid_id='^[A-Za-z0-9_.:%-]{1,256}$'
+  if (( $# != 2 )) || [[ ! $1 =~ $valid_id || ! $2 =~ $valid_id || $1 == . || $1 == .. || $2 == . || $2 == .. ]]; then
+    exit 2
+  fi
+  environment_id=${1//%/%25}
+  thread_id=${2//%/%25}
+  url="t3code://threads/${environment_id//:/%3A}/${thread_id//:/%3A}"
+  # Use the same desktop entry as a normal launch. It may set a custom T3 home.
+  if gtk-launch t3code "$url" >/dev/null 2>&1 || gtk-launch com.t3tools.T3Code "$url" >/dev/null 2>&1; then
+    exit 0
+  fi
+  omarchy-notification-send --app-name "T3 Loupe" -g "󰚩" "Could not open the T3 chat" "Check that T3 Code is installed in your app launcher." >/dev/null 2>&1
+  exit 1
+fi
 
 # Match the class only. Accept only a compositor window address before passing
 # it to the Hyprland dispatcher.

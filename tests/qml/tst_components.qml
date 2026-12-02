@@ -6,6 +6,7 @@ import "../.." as Plugin
 import "../../lib/Palette.js" as Palette
 import "../../lib/Store.js" as Store
 import qs.Commons
+import Quickshell.Services.Mpris
 
 TestCase {
   id: tc
@@ -67,6 +68,113 @@ TestCase {
   SignalSpy { id: noticeActivation; signalName: "activated" }
   SignalSpy { id: noticeDismissal; signalName: "dismissed" }
   Component { id: clawdC; Clawd { unit: 2; animate: false } }
+
+  Component {
+    id: keyboardIslandC
+    IslandPanel {
+      width: 780
+      height: implicitHeight
+      keyboardMode: true
+      active: true
+      palette: IslandPalette { fg: "#ffffff"; bg: "#111111"; barColor: "#111111" }
+    }
+  }
+
+  function test_keyboardIslandRoutesArrowAndLetterKeys() {
+    var svc = createTemporaryObject(serviceC, tc)
+    svc.environments = [liveEnv("e", "laptop")]
+    svc.rows = [row({ id: "alpha", key: "e:alpha", title: "Alpha task", parentId: "root", state: "working" }),
+                row({ id: "beta", key: "e:beta", title: "Beta task", parentId: "root", state: "working", currentTool: "File search" })]
+    var island = createTemporaryObject(keyboardIslandC, tc, { service: svc })
+    island.forceActiveFocus()
+    verify(island.activeFocus)
+    var thread = "", closed = false
+    island.threadRequested.connect(function(value) { thread = value })
+    island.closeRequested.connect(function() { closed = true })
+
+    keyClick(Qt.Key_Down)
+    compare(island.homeSelection, 1)
+    compare(named(island, "islandNav:message-circle")[0].border.width, 2)
+    keyClick(Qt.Key_Return)
+    compare(island.view, "attention")
+    keyClick(Qt.Key_Right)
+    compare(island.view, "threads")
+    keyClick(Qt.Key_Right)
+    compare(island.view, "agents")
+    tryVerify(function() { return has(island, /^Beta task$/) })
+    verify(has(island, /File search/))
+    compare(named(island, "islandNav:bot")[0].border.width, 2)
+    keyClick(Qt.Key_Down)
+    tryVerify(function() { return svc.requested.indexOf("e:beta") >= 0 })
+    keyClick(Qt.Key_Return)
+    compare(thread, "e:beta")
+    keyClick(Qt.Key_Left)
+    compare(island.view, "threads")
+    keyClick(Qt.Key_Escape)
+    compare(island.view, "home")
+
+    mouseClick(named(island, "islandNav:music")[0])
+    compare(island.view, "music")
+    keyClick(Qt.Key_Escape)
+    compare(island.view, "home")
+    keyClick(Qt.Key_M)
+    compare(island.view, "music")
+    keyClick(Qt.Key_Escape)
+    compare(island.view, "home")
+    compare(closed, false)
+    keyClick(Qt.Key_4)
+    compare(island.view, "threads")
+    mouseClick(named(island, "islandNav:message-circle")[0])
+    compare(island.view, "attention")
+    mouseClick(named(island, "islandNav:layers")[0])
+    compare(island.view, "threads")
+    compare(named(island, "islandNav:search").length, 0)
+    keyClick(Qt.Key_Slash)
+    var search = named(island, "filterBox")[0]
+    tryVerify(function() { return search.activeFocus })
+    keyClick(Qt.Key_B)
+    compare(search.text, "b")
+    keyClick(Qt.Key_Return)
+    verify(island.activeFocus)
+    keyClick(Qt.Key_Escape)
+    compare(island.view, "home")
+    keyClick(Qt.Key_Escape)
+    compare(closed, true)
+  }
+
+  Component {
+    id: musicC
+    IslandMusic {
+      width: 780
+      height: implicitHeight
+      palette: islandPalette
+    }
+  }
+
+  function test_musicUsesLocalSpotifyAndStopsAnimationWhenPaused() {
+    var music = createTemporaryObject(musicC, tc)
+    verify(has(music, /^Spotify isn’t available$/))
+    var spotify = { dbusName: "org.mpris.MediaPlayer2.spotify", isPlaying: true,
+      trackTitle: "<b>Example track</b>", trackArtist: "Example artist" }
+    try {
+      Mpris.players.values = [
+        { dbusName: "org.mpris.MediaPlayer2.chromium", isPlaying: true, trackTitle: "Browser audio" },
+        spotify
+      ]
+      verify(has(music, /^Example artist$/))
+      verify(has(music, /^NOW PLAYING$/))
+      verify(music.dancing)
+      music.reduceMotion = true
+      verify(!music.dancing)
+      music.reduceMotion = false
+      verify(!has(music, /^Browser audio$/))
+      Mpris.players.values = [Object.assign({}, spotify, { isPlaying: false })]
+      verify(has(music, /^PAUSED$/))
+      verify(!music.dancing)
+    } finally {
+      Mpris.players.values = []
+    }
+  }
 
   function test_animationPacksLoadAndRespectReducedMotion() {
     var crab = createTemporaryObject(clawdC, tc)
@@ -403,11 +511,11 @@ TestCase {
     tryVerify(function() { return has(island, /^Nightly dependency audit/) })
     island.view = "usage"
     verify(has(island, /^Codex/))
-    island.view = "calendar"
-    verify(has(island, /^November 2026$/))
-    island.view = "timers"
-    verify(has(island, /^Set alarm$|^Start$/))
-    verify(has(island, /^5m$/))
+    island.view = "agents"
+    verify(has(island, /^Session · Codex/))
+    verify(has(island, /^Nightly dependency audit/))
+    island.view = "music"
+    verify(has(island, /^Spotify isn’t available$/))
   }
 
   function test_hoverPanelShowsThreadsWithoutKeyboardControls() {

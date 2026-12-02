@@ -37,6 +37,7 @@ export interface SubagentSummary {
   title: string;
   status: string;
   progress: string;
+  provider: string;
   model: string;
   startedAt: number | null;
   completedAt: number | null;
@@ -45,6 +46,7 @@ export interface SubagentSummary {
 
 export interface Detail {
   activity: Activity[];
+  currentTool: string;
   pending: PendingDetail[];
   /** Pending requests beyond the ones shown, answered in T3. */
   pendingMore: number;
@@ -140,7 +142,8 @@ export class ThreadWatch {
     // Keep only fields the labels/icons/pending text need; drop outputs, diffs and bodies.
     const slim: Record<string, any> = {
       id: raw.id, type: raw.type, status: raw.status, title: raw.title, toolSurface: raw.toolSurface,
-      toolName: raw.toolName, input: typeof raw.input === "string" ? raw.input.slice(0, 2000) : undefined,
+      toolName: typeof raw.toolName === "string" ? raw.toolName.slice(0, 120) : undefined,
+      input: typeof raw.input === "string" ? raw.input.slice(0, 2000) : undefined,
       fileName: raw.fileName, pattern: raw.pattern, patterns: raw.patterns, outcome: raw.outcome,
       source: isObject(raw.source) ? { kind: raw.source.kind } : undefined, summary: raw.summary,
       failure: isObject(raw.failure) ? { message: raw.failure.message } : undefined,
@@ -174,6 +177,15 @@ export class ThreadWatch {
       .map(toActivity)
       .filter((a): a is Activity => a !== null)
       .slice(-SHOW_ACTIVITY);
+
+    const toolTypes: Record<string, string> = {
+      command_execution: "Command", file_change: "File edit", file_search: "File search",
+      web_search: "Web search", dynamic_tool: "Tool",
+    };
+    const runningTool = [...items].reverse().find((i) => toolTypes[i.type] && i.status === "running");
+    const currentTool = runningTool
+      ? clean(runningTool.toolName, 60) || toolTypes[runningTool.type]
+      : "";
 
     const pending: PendingDetail[] = [];
     let pendingMore = 0;
@@ -238,15 +250,18 @@ export class ThreadWatch {
       };
     }
 
+    const isActiveSubagent = (status: unknown) => status === "pending" || status === "running" || status === "waiting";
     const subagents = [...this.subagents.values()]
-      .sort((a, b) => (ms(b.updatedAt) ?? 0) - (ms(a.updatedAt) ?? 0))
+      .sort((a, b) => Number(isActiveSubagent(b.status)) - Number(isActiveSubagent(a.status))
+        || (ms(b.updatedAt) ?? 0) - (ms(a.updatedAt) ?? 0))
       .slice(0, SHOW_SUBAGENTS)
       .map((s) => ({
         id: idOf(s.id),
         title: clean(s.title, 120) || clean(s.prompt, 120) || "Subagent",
         status: clean(s.status, 16),
         progress: clean(s.progress, 160),
-        model: clean(s.model, 60),
+        provider: clean(s.providerInstanceId, 40) || clean(s.driver, 40),
+        model: clean(s.executedModel ?? s.modelSelection?.model ?? s.model, 60),
         startedAt: ms(s.startedAt),
         completedAt: ms(s.completedAt),
         childThreadId: idOf(s.childThreadId),
@@ -263,7 +278,7 @@ export class ThreadWatch {
       };
     }
 
-    return { activity, pending, pendingMore, runs, context, subagents, todo };
+    return { activity, currentTool, pending, pendingMore, runs, context, subagents, todo };
   }
 }
 

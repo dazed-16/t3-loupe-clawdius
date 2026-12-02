@@ -32,7 +32,9 @@ Item {
     : current && mood === "failed" ? current.error || "" : "").replace(/\s+/g, " ").slice(0, 260)
   readonly property var meters: service ? Island.providers(service.environments) : []
   readonly property var selectedMeter: meters.find(function(entry) {
-    return current && entry.environment.id === current.envId && entry.provider.id === current.provider
+    return current && entry.sources.some(function(source) {
+      return source.environment.id === current.envId && source.provider.id === current.provider
+    })
   }) || meters[0] || null
   readonly property bool wide: width >= Style.space(670)
   readonly property int gap: Style.space(12)

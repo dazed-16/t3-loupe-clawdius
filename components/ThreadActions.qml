@@ -2,8 +2,7 @@ import QtQuick
 import qs.Commons
 
 // A thread's actions, each with its key (the keys work from anywhere in the panel; clicking does
-// the same). "o open T3" is the one every needs-you thread ends in, so it is in full ink; copying
-// the title (to find the thread in T3, which o brings forward but cannot point at a thread) and
+// the same). Opening the chat in T3 is the primary action; copying the title and
 // opening the PR are quieter. One line: where the full labels don't fit the width given, the short
 // ones do; a label never wraps. The PR action comes last because not every thread has one, so the
 // other two never move.

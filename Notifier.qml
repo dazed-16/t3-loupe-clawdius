@@ -26,12 +26,6 @@ QtObject {
     deliver(n.kind, n.severity, key, shown.title, shown.body)
   }
 
-  function timersElapsed(entries) {
-    var title = entries.length > 1 ? qsTr("Timers finished")
-      : entries[0].kind === "alarm" ? qsTr("Alarm") : qsTr("Timer finished")
-    deliver("timer_elapsed", "attention", "", title, entries.map(function(entry) { return entry.label }).join(" · "))
-  }
-
   function deliver(kind, severity, key, title, details) {
     var target = service ? service.widgetOnFocusedMonitor() : null
     if (target && target.showNotice({
@@ -48,7 +42,7 @@ QtObject {
     if (body) argv.push(body)
     // The click carries only opaque ids.
     if (key) argv.push("--exec", "omarchy-shell", "-q", "dazed-16.t3-loupe-clawdius", "focus", key)
-    else argv.push("--exec", "omarchy-shell", "-q", "dazed-16.t3-loupe-clawdius", kind === "timer_elapsed" ? "timers" : "open")
+    else argv.push("--exec", "omarchy-shell", "-q", "dazed-16.t3-loupe-clawdius", "open")
     Util.execArgv(argv)
   }
 

@@ -68,7 +68,6 @@ Item {
   }
   readonly property var theme: themeObject
   readonly property var widgets: []
-  readonly property alias toolsClock: toolTimers
 
   signal focusRequested(string key)
   // How the last copy ended: true once the text is on the clipboard.
@@ -76,14 +75,7 @@ Item {
 
   Theme { id: themeObject }
   Notifier { id: notifier; service: root }
-  ToolTimers {
-    id: toolTimers
-    statePath: Quickshell.env("HOME") + "/.config/omarchy/t3-loupe-timers.json"
-    soundEnabled: root.settings.timerSound !== false
-    onElapsed: timers => notifier.timersElapsed(timers)
-  }
-
-  // A 1 s clock for elapsed timers, only while someone is looking.
+  // Keep elapsed-time labels fresh while a panel is open or a run is active.
   Timer {
     interval: 1000
     repeat: true
@@ -225,10 +217,11 @@ Item {
       target.toggleIsland()
       return "ok"
     }
-    function timers(): string {
+    function keyboard(view: string): string {
+      if (["home", "attention", "threads", "agents", "music", "usage"].indexOf(view) < 0) return "unknown view"
       var target = root.widgetOnFocusedMonitor()
       if (!target) return "no widget"
-      target.openUtility("timers")
+      target.openKeyboardView(view)
       return "ok"
     }
     function launchT3(): string {
@@ -238,6 +231,13 @@ Item {
       return "ok"
     }
     function refresh(): string { root.refresh(); return "ok" }
+    function toggleThreads(): string {
+      var target = root.widgetOnFocusedMonitor()
+      if (!target) return "no widget"
+      if (target.opened) target.close()
+      else target.openAt("")
+      return "ok"
+    }
     function open(): string { return root.openOnFocusedMonitor("") ? "ok" : "no widget" }
     function focus(key: string): string { return root.openOnFocusedMonitor(key) ? "ok" : "no widget" }
     function testNotification(): string { notifier.test(); return "ok" }

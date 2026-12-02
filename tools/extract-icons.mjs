@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 const ICONS = [
   // T3 timeline activity icons (MessagesTimeline.tsx WorkEntryIcon)
-  "terminal", "square-pen", "eye", "search", "globe", "brain", "bot", "hammer", "wrench",
+  "music", "terminal", "square-pen", "eye", "search", "globe", "brain", "bot", "hammer", "wrench",
   "message-circle", "circle-alert", "check", "zap", "app-window", "monitor", "list-todo", "sparkles", "layers",
   // states and chrome
   "git-pull-request", "git-merge", "git-branch", "circle-check", "circle-x", "circle-dashed", "hourglass",

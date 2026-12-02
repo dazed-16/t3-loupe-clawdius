@@ -1,11 +1,11 @@
 # T3 Loupe with Clawdius
 
-A live, read-only [T3 Code](https://t3.codes) monitor for the [Omarchy](https://omarchy.org) bar, with Clawdius’s animated crab, drop-down island, calendar, and timers.
+A live, read-only [T3 Code](https://t3.codes) monitor for the [Omarchy](https://omarchy.org) bar, with Clawdius’s animated crab, drop-down island, live subagents, and Spotify now playing.
 
 - **Hover over the clock or crab** to see the thread that needs you, other active threads, and provider limits. Click the crab to pin the island.
 - **Open Threads** for Loupe’s list of chats across your paired machines, with live activity, approvals, subagents, plans, and pull requests.
 - **Click T3 beside the crab** to start or focus the T3 Code desktop app.
-- **Use the calendar and timer icons** for the month grid, ISO weeks, countdowns, and one-time alarms. Timers survive a shell restart.
+- **Open Agents** for running subagents, their tasks, providers, and any current tools T3 reports. **Open Music** for Spotify now playing and dancing Clawd.
 
 ## Quick start
 
@@ -96,7 +96,8 @@ omarchy-shell dazed-16.t3-loupe-clawdius focus <environmentId>:<threadId>
 omarchy-shell dazed-16.t3-loupe-clawdius refresh
 omarchy-shell dazed-16.t3-loupe-clawdius status
 omarchy-shell dazed-16.t3-loupe-clawdius island
-omarchy-shell dazed-16.t3-loupe-clawdius timers
+omarchy-shell dazed-16.t3-loupe-clawdius keyboard agents
+omarchy-shell dazed-16.t3-loupe-clawdius keyboard music
 omarchy-shell dazed-16.t3-loupe-clawdius launchT3
 omarchy-shell dazed-16.t3-loupe-clawdius testNotification
 ```
@@ -121,7 +122,7 @@ See [Animation packs](#animation-packs) for setup and artwork terms.
 
 Alerts slide out of the bar or appear at the top of the open island. Click an alert to select its thread or click × to dismiss it. The same notification preferences apply in every display. If the bar can't show an alert, Loupe sends a desktop notification.
 
-Click the **T3** button next to Loupe to focus T3 Code or start it through its desktop launcher. The crab still opens the Loupe island, including the Threads view. Use the calendar icon for the month grid and ISO week numbers, and the timer icon for countdowns and one-time alarms. Timers continue when the panel closes and survive a shell restart.
+Click the **T3** button next to Loupe to focus T3 Code or start it through its desktop launcher. The crab still opens the Loupe island, including the Threads view. In the keyboard island, use **A** for Agents and **M** for Music, or click their icons. Use **←/→** to switch island views, **↑/↓** to move the selection, **Enter** to activate it, and **Esc** to go back or close. Spotify metadata comes from the local desktop player.
 
 ### `settings.json`
 
@@ -235,7 +236,7 @@ node tools/extract-icons.mjs <path-to-lucide-react>   # regenerate lib/Icons.js
 | Project | Author and contribution |
 |---|---|
 | [T3 Loupe](https://github.com/AmbitiousRealism2025/t3-loupe) | ambitiousrealism and contributors. The T3 collector, pairing, thread views, and usage reporting are based on upstream 2.6.1. |
-| [Clawdius](https://github.com/cybercivizen/omarchy-clawdius) and [vinelt76’s fork](https://github.com/vinelt76/omarchy-clawdius) | cybercivizen and contributors. The island design, classic crab, calendar, and timers were adapted from the vinelt76 fork. |
+| [Clawdius](https://github.com/cybercivizen/omarchy-clawdius) and [vinelt76’s fork](https://github.com/vinelt76/omarchy-clawdius) | cybercivizen and contributors. The island design and classic crab were adapted from the vinelt76 fork. |
 | [MyClawd](https://github.com/CodeChrisB/MyClawd) | CodeChrisB. Optional GIFs for working, thinking, resting, sleeping, and asking for input. |
 | [Clawd 400](https://github.com/khiqwq/clawd-400) | 风花叶 (khiqwq). Optional GIFs under CC BY 4.0. |
 | [Lucide](https://lucide.dev) | Lucide and Feather contributors. Icons. |

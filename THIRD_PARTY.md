@@ -58,8 +58,6 @@ The collector and thread interface come from [T3 Loupe by ambitiousrealism](http
 and `components/IslandPalette.qml` come from
 [Clawdius by cybercivizen](https://github.com/cybercivizen/omarchy-clawdius), through [vinelt76’s fork at d0936ff](https://github.com/vinelt76/omarchy-clawdius/tree/d0936ff3c768d042a00a8ceb401f33a253d761ae).
 The island shape, motion, layout and limits meter are adapted from the same project.
-The calendar and timer views and their helpers are adapted from Clawdius's
-`Today.qml`, `TimerPane.qml`, `Calendar.js` and `Timers.js`.
 Clawd is the Claude Code mascot.
 
 ```
