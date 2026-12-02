@@ -8,6 +8,7 @@ import qs.Ui
 import "components"
 import "lib/IslandModel.js" as Island
 import "lib/Music.js" as Music
+import "lib/Notices.js" as Notices
 import "lib/Palette.js" as Palette
 import "lib/Store.js" as Store
 
@@ -40,6 +41,8 @@ Panel {
   readonly property bool vertical: bar ? bar.vertical : false
   readonly property string launcherPath: (service ? service.pluginDir
     : decodeURIComponent(Qt.resolvedUrl(".").toString().replace(/^(file|qs):\/\//, "")).replace(/\/$/, "")) + "/bin/focus-t3"
+  readonly property string quickChatPath: (service ? service.pluginDir
+    : decodeURIComponent(Qt.resolvedUrl(".").toString().replace(/^(file|qs):\/\//, "")).replace(/\/$/, "")) + "/bin/quick-chat"
   readonly property bool reduceMotion: setting("reduceMotion", false) === true
   readonly property int panelWidth: Number(setting("panelWidth", 540)) || 540
 
@@ -132,12 +135,38 @@ Panel {
   function activateNotice() {
     if (!currentNotice) return
     var row = service && currentNotice.key ? service.rowByKey(currentNotice.key) : null
+    if (currentNotice.kind === "needs_input" && Notices.notificationOpens(service ? service.settings : null) === "quick-chat") {
+      if (row && launchQuickChat(row)) return
+    }
     if (crabDisplay && currentNotice.kind === "needs_input" && (currentNotice.pendingKind === "command"
       || (row && row.state === "input" && row.pendingKind === "command"))) {
       reviewApproval(currentNotice.key)
       return
     }
     openAt(currentNotice.key)
+  }
+
+  function activateNoticeKey(key) {
+    var row = service && key ? service.rowByKey(key) : null
+    if (row && row.state === "input") {
+      if (Notices.notificationOpens(service.settings) === "quick-chat" && launchQuickChat(row)) return
+      if (row.pendingKind === "command" && crabDisplay) { reviewApproval(key); return }
+    }
+    openAt(key)
+  }
+
+  function launchQuickChat(row) {
+    if (!row || !row.envId || !row.id || !service) return false
+    var machine = service.environment(row.envId)
+    if (!machine) return false
+    var command = [quickChatPath, row.id, machine.url || "", row.envId]
+    keyboardView = ""
+    dismissNotice()
+    closeIsland()
+    if (opened) close()
+    noticeOwner.close()
+    Util.execArgv(command)
+    return true
   }
 
   function reviewApproval(key) {
@@ -459,12 +488,12 @@ Panel {
     y: root.vertical ? button.height : 0
     width: root.vertical ? root.width : implicitWidth
     height: root.vertical ? implicitHeight : root.height
-    text: "T3"
+    text: "T3 app"
     horizontalMargin: 5
     verticalPadding: 3
-    tooltipText: qsTr("Open T3 Code")
+    tooltipText: qsTr("Open the full T3 desktop app")
     Accessible.role: Accessible.Button
-    Accessible.name: qsTr("Open T3 Code")
+    Accessible.name: qsTr("Open the full T3 desktop app")
     Accessible.onPressAction: root.launchT3()
     onPressed: mouseButton => { if (mouseButton === Qt.LeftButton) root.launchT3() }
   }
@@ -669,6 +698,7 @@ Panel {
         onThreadRequested: key => root.openAt(key)
         onFullRequested: root.openAt("")
         onLaunchRequested: row => root.launchT3(row)
+        onQuickChatRequested: row => root.launchQuickChat(row)
         onNoticeActivated: root.activateNotice()
         onNoticeDismissed: root.dismissNotice()
       }
@@ -711,6 +741,7 @@ Panel {
         onThreadRequested: key => root.openAt(key)
         onFullRequested: root.openAt("")
         onLaunchRequested: row => root.launchT3(row)
+        onQuickChatRequested: row => root.launchQuickChat(row)
         Component.onCompleted: if (root.keyboardView) view = root.keyboardView === "approval" ? "home" : root.keyboardView
         Connections {
           target: root

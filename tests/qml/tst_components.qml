@@ -89,8 +89,9 @@ TestCase {
     var island = createTemporaryObject(keyboardIslandC, tc, { service: svc })
     island.forceActiveFocus()
     verify(island.activeFocus)
-    var thread = "", closed = false
+    var thread = "", quickChat = null, closed = false
     island.threadRequested.connect(function(value) { thread = value })
+    island.quickChatRequested.connect(function(value) { quickChat = value })
     island.closeRequested.connect(function() { closed = true })
 
     keyClick(Qt.Key_Down)
@@ -107,6 +108,8 @@ TestCase {
     compare(named(island, "islandNav:bot")[0].border.width, 2)
     keyClick(Qt.Key_Down)
     tryVerify(function() { return svc.requested.indexOf("e:beta") >= 0 })
+    keyClick(Qt.Key_C)
+    compare(quickChat.id, "beta", "Quick Chat follows the selected agent sub-thread")
     keyClick(Qt.Key_Return)
     compare(thread, "e:beta")
     keyClick(Qt.Key_Left)
@@ -329,7 +332,7 @@ TestCase {
     // The hand-off is one piece: the step, and right under it the key that gets you to T3,
     // labelled for what the key does. Once.
     compare(texts(d).filter(function(t) { return t === "o" }).length, 1, "one keycap for T3")
-    var step = textItem(d, "Decide in T3: Loupe only shows the request"), open = textItem(d, "open T3")
+    var step = textItem(d, "Decide in T3: Loupe only shows the request"), open = textItem(d, "open T3 app")
     verify(open !== null, texts(d).join(" | "))
     var gap = open.mapToItem(d, 0, 0).y - step.mapToItem(d, 0, step.height).y
     verify(gap >= 0 && gap < 30, "the key sits right under the step (" + gap + ")")
@@ -949,7 +952,7 @@ TestCase {
     var all = texts(p)
     verify(all.indexOf("laptop ·") >= 0 && all.indexOf("claude-opus-5-5") >= 0, all.join(" | "))
     verify(!all.some(function(t) { return /^·/.test(t) }), "no item starts with a separator")
-    verify(has(p, /^open T3$/) && has(p, /^open PR$/) && has(p, /^copy title$/), "each action is labelled")
+    verify(has(p, /^open T3 app$/) && has(p, /^Quick Chat$/) && has(p, /^(open PR|PR)$/) && has(p, /^(copy title|title)$/), "each action is labelled")
     verify(has(p, /^#412$/), "the PR number stands alone")
     verify(has(p, /^checks pending · \+2140 −388$/), texts(p).join(" | "))
   }
@@ -991,16 +994,17 @@ TestCase {
     for (var i = 0; i < threads.length; i++) {
       var p = createTemporaryObject(paneC, tc, { row: threads[i], machineLabel: "laptop" })
       waitForRendering(p)
-      var open = textItem(p, "open T3"), copy = textItem(p, "copy title")
+      var open = textItem(p, "open T3 app"), chat = textItem(p, "Quick Chat"), copy = textItem(p, "copy title")
       verify(open !== null && copy !== null, threads[i].state)
-      compare(texts(p).filter(function(t) { return t === "open T3" }).length, 1, threads[i].state + ": the T3 key appears once")
+      compare(texts(p).filter(function(t) { return t === "open T3 app" }).length, 1, threads[i].state + ": the T3 key appears once")
+      verify(chat !== null, threads[i].state + ": Quick Chat is available")
       compare(open.mapToItem(p, 0, 0).y, copy.mapToItem(p, 0, 0).y, "one line")
-      verify(open.mapToItem(p, 0, 0).x < copy.mapToItem(p, 0, 0).x, "T3 first")
-      if (threads[i].pr) verify(textItem(p, "open PR").mapToItem(p, 0, 0).x > copy.mapToItem(p, 0, 0).x, "the PR action comes after the two every thread has")
+      verify(open.mapToItem(p, 0, 0).x < chat.mapToItem(p, 0, 0).x && chat.mapToItem(p, 0, 0).x < copy.mapToItem(p, 0, 0).x, "T3, Quick Chat, then copy")
+      if (threads[i].pr) verify(textItem(p, "open PR").mapToItem(p, 0, 0).x > copy.mapToItem(p, 0, 0).x, "the PR action comes after the every-thread actions")
       // A thread whose callout already names the state doesn't say it a second time above it.
       var leads = { input: /^Waiting for your answer$/, failed: /^The provider failed during the run$/, limited: /^Paused by a provider usage limit$/ }
       var stateLine = { input: /^Run command\? \d/, failed: /^Failed 11m ago$/, limited: /^Usage limit resets in 47m$/ }
-      var spot = Math.round(open.mapToItem(p, 0, 0).x) + "," + Math.round(copy.mapToItem(p, 0, 0).x)
+      var spot = Math.round(open.mapToItem(p, 0, 0).x) + "," + Math.round(chat.mapToItem(p, 0, 0).x) + "," + Math.round(copy.mapToItem(p, 0, 0).x)
       if (leads[threads[i].state]) {
         var headline = textItem(p, null, leads[threads[i].state])
         verify(headline !== null, texts(p).join(" | "))
@@ -1322,8 +1326,8 @@ TestCase {
       var p = createTemporaryObject(paneC, tc, { row: r, machineLabel: "laptop", width: widths[i] })
       wait(0)
       // The full labels where they fit; the short ones where they don't. Never a broken label.
-      var full = textItem(p, "open T3") !== null
-      var labels = full ? ["open T3", "copy title", "open PR"] : ["open", "copy", "PR"]
+      var full = textItem(p, "open T3 app") !== null
+      var labels = full ? ["open T3 app", "Quick Chat", "copy title", "open PR"] : ["T3 app", "chat", "title", "PR"]
       var y = {}
       for (var j = 0; j < labels.length; j++) {
         var t = textItem(p, labels[j])
@@ -1335,8 +1339,8 @@ TestCase {
       }
       compare(Object.keys(y).length, 1, "the actions share one line at " + widths[i])
     }
-    verify(textItem(createTemporaryObject(paneC, tc, { row: r, machineLabel: "laptop", width: 520 }), "open T3") !== null, "the usual pane has room for the full labels")
-    verify(textItem(createTemporaryObject(paneC, tc, { row: r, machineLabel: "laptop", width: 200 }), "open") !== null, "a very narrow one uses the short ones")
+    verify(textItem(createTemporaryObject(paneC, tc, { row: r, machineLabel: "laptop", width: 520 }), "open T3 app") !== null, "the usual pane has room for the full labels")
+    verify(textItem(createTemporaryObject(paneC, tc, { row: r, machineLabel: "laptop", width: 200 }), "T3 app") !== null, "a very narrow one uses the short ones")
   }
 
   // Copying the title answers: the action says "copied" once the collector reports the clipboard
@@ -1349,21 +1353,21 @@ TestCase {
     var p = createTemporaryObject(panelC, tc, { service: svc })
     p.opened = true
     tryCompare(p, "selectedKey", "e:c")
-    var pr = textItem(p.detailItem, "open PR")
+    var pr = textItem(p.detailItem, "open PR") || textItem(p.detailItem, "PR")
     var prX = pr.mapToItem(p, 0, 0).x
-    p.keyCatcher.textKey("c")
+    p.keyCatcher.textKey("t")
     compare(svc.sent.filter(function(m) { return m.cmd === "copy" }).length, 1)
     compare(svc.sent.filter(function(m) { return m.cmd === "copy" })[0].text, "Design a robust plugin")
-    verify(has(p, /^copy title$/), "no claim before the collector answers")
+    verify(has(p, /^(copy title|title)$/), "no claim before the collector answers")
     svc.copied(true)
     tryVerify(function() { return has(p.detailItem, /^✓ copied$/) })
-    compare(textItem(p.detailItem, "open PR").mapToItem(p, 0, 0).x, prX, "the next action stays where it was")
-    tryVerify(function() { return has(p.detailItem, /^copy title$/) }, 4000, "and the label comes back")
-    p.keyCatcher.textKey("c")
+    compare((textItem(p.detailItem, "open PR") || textItem(p.detailItem, "PR")).mapToItem(p, 0, 0).x, prX, "the next action stays where it was")
+    tryVerify(function() { return has(p.detailItem, /^(copy title|title)$/) }, 4000, "and the label comes back")
+    p.keyCatcher.textKey("t")
     svc.copied(false)
     tryVerify(function() { return has(p.detailItem, /^copy failed$/) })
     // A report with no copy asked for is ignored.
-    tryVerify(function() { return has(p.detailItem, /^copy title$/) }, 4000)
+    tryVerify(function() { return has(p.detailItem, /^(copy title|title)$/) }, 4000)
     svc.copied(true)
     wait(50)
     verify(!has(p, /copied/))
@@ -1769,7 +1773,7 @@ TestCase {
     var p = createTemporaryObject(panelC, tc, { service: svc })
     p.opened = true
     tryVerify(function() { return p.disconnected })
-    compare(legendKeys(p), ["1 copy command", "o open T3", "f layout", "r refresh", "+/− size", "esc close"])
+    compare(legendKeys(p), ["1 copy command", "o T3 app", "f layout", "r refresh", "+/− size", "esc close"])
     var drawn = legendLayout(p).filter(function(c) { return c.key !== "" }).map(function(c) { return c.key + " " + c.verb })
     compare(drawn, legendKeys(p), "what is drawn is what the legend holds")
     verify(has(p, /^KEYS$/), "the band keeps its caption with no usage band above it")
@@ -2098,7 +2102,7 @@ TestCase {
         wait(20)
         var bad = clippedTexts(p, p.width - Style.space(8))
         compare(bad.length, 0, details[k].name + " detail at bump " + bumps[b] + ": " + bad.join("; "))
-        verify(has(p, /^copy title$/) && has(p, /^open T3$/), "both actions are labelled in full")
+        verify(has(p, /^(copy title|title)$/) && has(p, /^open T3 app$/) && has(p, /^Quick Chat$/), "thread actions are labelled")
         verify(has(p, /^waiting$/), "the time column shows 'waiting' whole")
       }
     } finally {
@@ -2132,7 +2136,7 @@ TestCase {
           compare(bad.length, 0, cases[c].name + " detail at bump " + bumps[b] + ": " + bad.join("; "))
           // The action row ends with clear space before the scrollbar's track (round 9 ran it right
           // up to it, which reads as cut), wrapping below the metadata when it doesn't fit.
-          var copy = textItem(p, "copy title") || textItem(p, "copy")
+          var copy = textItem(p, "copy title") || textItem(p, "title")
           verify(copy !== null, cases[c].name + " at bump " + bumps[b] + ": copy action shown")
           var end = copy.mapToItem(p, copy.implicitWidth, 0).x
           verify(end <= p.width - Style.space(14) - Style.space(16) + 0.5, cases[c].name + " at bump " + bumps[b] + ": action row ends at " + Math.round(end) + ", too close to the scrollbar at " + Math.round(p.width - Style.space(14)))

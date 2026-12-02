@@ -8,6 +8,7 @@ Item {
   id: root
   property string key: "o"
   property string text: ""
+  property string iconName: ""
   property var colors: ({})
   property string fontFamily: Style.font.family
   property string monoFamily: "monospace"
@@ -26,8 +27,9 @@ Item {
   readonly property real labelWidth: Math.max(label.implicitWidth, rest.implicitWidth)
 
   signal clicked()
+  Accessible.name: text
 
-  implicitWidth: cap.width + row.spacing + (wraps ? label.implicitWidth : labelWidth)
+  implicitWidth: cap.width + row.spacing + (icon.visible ? icon.width + row.spacing : 0) + (wraps ? label.implicitWidth : labelWidth)
   implicitHeight: row.implicitHeight
 
   Row {
@@ -66,7 +68,7 @@ Item {
     Text {
       id: label
       anchors.verticalCenter: parent.verticalCenter
-      width: root.wraps ? Math.max(0, root.width - cap.width - parent.spacing) : root.labelWidth
+      width: root.wraps ? Math.max(0, root.width - cap.width - icon.width - parent.spacing * (icon.visible ? 2 : 1)) : root.labelWidth
       text: root.feedback !== "" ? root.feedback : root.text
       textFormat: Text.PlainText
       color: root.feedback !== "" ? root.feedbackInk : root.ink
@@ -75,6 +77,16 @@ Item {
       font.weight: Font.Medium
       font.underline: hover.hovered && root.feedback === ""
       wrapMode: root.wraps ? Text.Wrap : Text.NoWrap
+    }
+    LucideIcon {
+      id: icon
+      visible: root.iconName !== ""
+      anchors.verticalCenter: parent.verticalCenter
+      name: root.iconName
+      color: root.ink
+      size: Typo.caption + Style.space(2)
+      width: visible ? size : 0
+      height: width
     }
   }
   // The label at rest, measured: it holds the action's width while feedback shows.

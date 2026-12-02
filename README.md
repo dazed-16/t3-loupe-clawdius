@@ -96,9 +96,10 @@ Sessions last 30 days, and T3 doesn't issue refresh tokens. T3 Loupe warns you t
 | `d` / `u` | page the two-pane detail down / up |
 | `f` | switch between the two-pane window and the dropdown until the shell restarts; set `presentation` to keep a layout |
 | `+` / `-` | step the text size up / down (also the **A↓ ▁▂▃▅ A↑** control in the footer); the choice is saved |
-| `o` | bring the T3 desktop window on this machine forward |
+| `o` | open or focus the full T3 desktop app |
 | `p` | open the selected thread's pull request |
-| `c` | copy the selected thread's title |
+| `c` | open AI Hub Quick Chat for the selected thread |
+| `t` | copy the selected thread's title |
 | `r` | reconnect |
 | `Tab` / `Shift+Tab` | next / previous bar panel |
 | `Esc` | close |
@@ -151,7 +152,9 @@ omarchy bar set dazed-16.t3-loupe-clawdius barCompanions off
 
 Clawd Music shares its artwork and Music panel with the T3 Loupe with Clawdius plugin. Its bar settings include **Track label width**, **Show only DJ Clawd**, and **Show Clawd Music**, which can show the widget only during playback.
 
-Alerts slide out of the bar or appear at the top of the open island. Click an alert to select its thread or click × to dismiss it. The same notification preferences apply in every display. If the bar can't show an alert, Loupe sends a desktop notification.
+Alerts slide out of the bar or appear at the top of the open island. A needs-you alert opens AI Hub Quick Chat by default; set `notificationOpens` to `loupe` to open the Loupe view instead. Click × to dismiss an alert. The same notification preferences apply in every display. If the bar can't show an alert, Loupe sends a desktop notification.
+
+Quick Chat is provided by AI Hub. Loupe runs `aihub --quick-chat <threadId> --server <url> --environment <environmentId>` for the selected thread. If `aihub` is not on `PATH` or at `~/.local/bin/aihub`, Loupe falls back to `bin/focus-t3 <environmentId> <threadId>`, which opens the thread in the full T3 desktop app.
 
 Click the **T3** button next to Loupe to focus T3 Code or start it through its desktop launcher. The crab still opens the Loupe island, including the Threads view. In the keyboard island, use **A** for Agents and **M** for Music, or click their icons. Use **←/→** to switch island views, **↑/↓** to move the selection, **Enter** to activate it, and **Esc** to go back or close. Spotify metadata comes from the local desktop player.
 
@@ -161,7 +164,8 @@ These settings live in `~/.config/t3-loupe/settings.json`. The file is optional 
 
 ```json
 {
-  "notifications": { "milestone": false, "kinds": { "pr_merged": true } }
+  "notifications": { "milestone": false, "kinds": { "pr_merged": true } },
+  "notificationOpens": "quick-chat"
 }
 ```
 
@@ -172,6 +176,7 @@ These settings live in `~/.config/t3-loupe/settings.json`. The file is optional 
 | `notifications.kinds` | `{}` | Switch one kind, overriding its group |
 | `notifications.whenPanelOpen` | `false` | Also show non-attention notifications while the panel is open |
 | `notifications.details` | `false` | Put titles and errors in notifications (see [Security and privacy](#security-and-privacy)) |
+| `notificationOpens` | `quick-chat` | Open needs-you notices in AI Hub Quick Chat, or use `loupe` for the Loupe view |
 | `timerSound` | `true` | Play a chime when a countdown or alarm ends |
 | `node` | `node` on the shell's `PATH` | Full path to a Node binary, from `which node` |
 | `presentation` | unset | `centered` or `dropdown`. If set, it wins over the bar setting |

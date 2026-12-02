@@ -41,8 +41,7 @@ QtObject {
     var body = safe(details, 400)
     if (body) argv.push(body)
     // The click carries only opaque ids.
-    if (key) argv.push("--exec", "omarchy-shell", "-q", "dazed-16.t3-loupe-clawdius",
-      kind === "needs_input" && pendingKind === "command" ? "reviewApproval" : "focus", key)
+    if (key) argv.push("--exec", "omarchy-shell", "-q", "dazed-16.t3-loupe-clawdius", "notice", key)
     else argv.push("--exec", "omarchy-shell", "-q", "dazed-16.t3-loupe-clawdius", "open")
     Util.execArgv(argv)
   }

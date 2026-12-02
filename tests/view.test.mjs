@@ -280,7 +280,7 @@ test("legend: three groups by purpose, each in columns two rows tall; Enter at t
   // The two-pane window: the detail's paging keys are in the legend, with Enter under them.
   assert.deepEqual(groups("list", { enter: "subagents", centered: true }), {
     navigate: [["j/k select", "g needs you"], ["1–4 view", "/ filter"], ["d/u scroll detail", "↵ subagents"]],
-    act: [["o open T3", "c copy title"]],
+    act: [["o T3 app", "c AI Hub"], ["t title"]],
     window: [["f layout", "r refresh"], ["+/− size", "esc close"]],
   });
   // Enter with nothing to do leaves an empty slot at the foot of its column: no other key moves.
@@ -291,11 +291,11 @@ test("legend: three groups by purpose, each in columns two rows tall; Enter at t
   assert.deepEqual(groups("list", { enter: "details", centered: false }).navigate, [["j/k select", "g needs you"], ["1–4 view", "/ filter"], ["↵ details"]]);
   assert.ok(!Array.from(Store.legendKeys("list", { enter: "details", centered: false })).some((k) => /^d\/u/.test(k)));
   // No threads in this view: the list keys go, the views and the filter stay.
-  assert.deepEqual(groups("empty", { centered: true }), { navigate: [["1–4 view", "/ filter"]], act: [["o open T3"]], window: groups("list", { centered: true }).window });
+  assert.deepEqual(groups("empty", { centered: true }), { navigate: [["1–4 view", "/ filter"]], act: [["o T3 app"]], window: groups("list", { centered: true }).window });
   // Offline: nothing to navigate. The digits copy the re-pair commands, as many as there are.
-  assert.deepEqual(groups("offline", { commands: 2 }), { act: [["1–2 copy command", "o open T3"]], window: groups("list", {}).window });
-  assert.deepEqual(groups("offline", { commands: 1 }).act, [["1 copy command", "o open T3"]]);
-  assert.deepEqual(groups("offline", { commands: 0 }).act, [["o open T3"]]);
+  assert.deepEqual(groups("offline", { commands: 2 }), { act: [["1–2 copy command", "o T3 app"]], window: groups("list", {}).window });
+  assert.deepEqual(groups("offline", { commands: 1 }).act, [["1 copy command", "o T3 app"]]);
+  assert.deepEqual(groups("offline", { commands: 0 }).act, [["o T3 app"]]);
   assert.deepEqual(groups("offline", { commands: 40 }).act[0][0], "1–9 copy command");
   // (Enter says "subagents" only in the two-pane window and "details" only in the dropdown.)
   for (const mode of ["list", "empty", "offline"]) for (const centered of [true, false]) for (const enter of ["", "unfold", "fold", centered ? "subagents" : "details"]) {

@@ -220,6 +220,13 @@ Item {
     return target !== null
   }
 
+  function activateNotice(key) {
+    var target = widgetOnFocusedMonitor()
+    if (!target || typeof target.activateNoticeKey !== "function") return false
+    target.activateNoticeKey(key || "")
+    return true
+  }
+
   function widgetOnFocusedMonitor() {
     return widgetOnMonitor(Hyprland.focusedMonitor ? String(Hyprland.focusedMonitor.name) : "")
   }
@@ -339,6 +346,7 @@ Item {
     }
     function open(): string { return root.openOnFocusedMonitor("") ? "ok" : "no widget" }
     function focus(key: string): string { return root.openOnFocusedMonitor(key) ? "ok" : "no widget" }
+    function notice(key: string): string { return root.activateNotice(key) ? "ok" : "no widget" }
     function reviewApproval(key: string): string {
       var target = root.widgetOnFocusedMonitor()
       if (!target) return "no widget"

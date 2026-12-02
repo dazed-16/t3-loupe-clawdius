@@ -370,6 +370,13 @@ Item {
         Util.execArgv(command)
       }
       root.closeRequested()
+    } else if (action === "quickChat") {
+      if (row && service && service.environment(row.envId)) {
+        var env = service.environment(row.envId)
+        var command = [service.pluginDir + "/bin/quick-chat", row.id, env.url || "", row.envId]
+        Util.execArgv(command)
+      }
+      root.closeRequested()
     } else if (action === "pr" && row.pr && row.pr.url) {
       Qt.openUrlExternally(row.pr.url)
     } else if (action === "copy") {
@@ -429,9 +436,9 @@ Item {
       else if (t === "r" && root.service) root.service.refresh()
       else if (t === "o") root.act(root.currentThread, "focus")
       else if ((t === "d" || t === "u") && detailPane.item) detailPane.item.page(t === "d" ? 1 : -1)
-      else if (t === "p" || t === "c") {
+      else if (t === "c" || t === "t" || t === "p") {
         var target = root.centered ? root.selectedRow : (root.cursor >= 0 && !root.visible_[root.cursor].kind ? root.visible_[root.cursor] : null)
-        if (target) root.act(target, t === "p" ? "pr" : "copy")
+        if (target) root.act(target, t === "p" ? "pr" : t === "c" ? "quickChat" : "copy")
       }
       else if (t === "g") {
         for (var i = 0; i < root.visible_.length; i++) if (!root.visible_[i].kind && Store.ATTENTION[root.visible_[i].state]) { root.cursor = i; root.ensureVisible(i); break }

@@ -24,6 +24,7 @@ Item {
   property int homeSelection: 0
 
   signal launchRequested(var row)
+  signal quickChatRequested(var row)
 
   Keys.onPressed: function(event) {
     if (!root.keyboardMode || (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) return
@@ -63,6 +64,12 @@ Item {
         if (agent && agent.openable) selected = agent
       }
       root.launchRequested(selected || root.overview.lead)
+      return
+    case Qt.Key_C:
+      var chatRow = threadLoader.item ? threadLoader.item.currentThread : null
+      if (root.view === "home" && islandHome.current) chatRow = islandHome.current
+      if (root.view === "agents" && featureLoader.item && featureLoader.item.selectedAgent) chatRow = featureLoader.item.selectedAgent
+      root.quickChatRequested(chatRow || root.overview.lead)
       return
     }
     if (root.view === "agents" && featureLoader.item && featureLoader.item.handleKey(event.key)) return
@@ -453,7 +460,7 @@ Item {
       font.family: root.palette.uiFamily
       font.pixelSize: Typo.bodySmall
       text: qsTr("←/→ Views · ↑/↓ Select or scroll · Enter Open · Esc Back or close")
-        + "\n" + qsTr("H Home · 1 Needs you · 4 Threads · A Agents · U Usage · M Music · / Search · O Open in T3")
+        + "\n" + qsTr("H Home · 1 Needs you · 4 Threads · A Agents · U Usage · M Music · / Search · C Quick chat · O Open T3 app")
     }
   }
 }

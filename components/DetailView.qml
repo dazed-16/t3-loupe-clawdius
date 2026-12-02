@@ -579,8 +579,8 @@ Column {
   Row {
     visible: !root.paneMode
     spacing: Style.space(6)
-    // (A card that leads with a callout or a request already ends that block with "o open T3".)
-    ActionButton { visible: !root.hasLead; text: "Focus T3"; onClicked: root.actionRequested("focus") }
+    // (A card that leads with a callout or a request already ends that block with the T3 action.)
+    ActionButton { visible: !root.hasLead; text: "Open T3 app"; onClicked: root.actionRequested("focus") }
     ActionButton {
       visible: root.row.pr !== null && root.row.pr !== undefined && root.row.pr.url !== ""
       text: "Open PR"

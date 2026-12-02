@@ -1,0 +1,21 @@
+#!/bin/bash
+# Open an AI Hub Quick Chat for a paired Loupe thread, or fall back to the T3 desktop app.
+set -u
+
+valid_id='^[A-Za-z0-9_.:%-]{1,256}$'
+if (( $# != 3 )) || [[ ! $1 =~ $valid_id || ! $3 =~ $valid_id || $1 == . || $1 == .. || $3 == . || $3 == .. ]]; then
+  exit 2
+fi
+
+thread_id=$1
+server_url=$2
+environment_id=$3
+aihub=$(command -v aihub || true)
+if [[ -z $aihub && -x "$HOME/.local/bin/aihub" ]]; then
+  aihub="$HOME/.local/bin/aihub"
+fi
+
+if [[ -n $aihub && -n $server_url ]]; then
+  exec "$aihub" --quick-chat "$thread_id" --server "$server_url" --environment "$environment_id"
+fi
+exec "$(dirname "$0")/focus-t3" "$environment_id" "$thread_id"

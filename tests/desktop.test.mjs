@@ -55,6 +55,13 @@ test("notifications: generic text by default; details only when opted in", () =>
   assert.equal(Notices.text(notice({ kind: "test", title: "T3 Loupe notifications are on" }), {}).title, "T3 Loupe notifications are on");
 });
 
+test("needs-you notification open destination defaults to AI Hub Quick Chat", () => {
+  assert.equal(Notices.notificationOpens({}), "quick-chat");
+  assert.equal(Notices.notificationOpens(null), "quick-chat");
+  assert.equal(Notices.notificationOpens({ notificationOpens: "loupe" }), "loupe");
+  assert.equal(Notices.notificationOpens({ notificationOpens: "invalid" }), "quick-chat");
+});
+
 test("notifications: preferences, and an open panel holds back all but attention", () => {
   const milestone = notice({ kind: "run_completed", severity: "milestone" });
   const info = notice({ kind: "environment_offline", severity: "info" });

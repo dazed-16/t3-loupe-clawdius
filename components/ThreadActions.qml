@@ -2,8 +2,8 @@ import QtQuick
 import qs.Commons
 
 // A thread's actions, each with its key (the keys work from anywhere in the panel; clicking does
-// the same). Opening the chat in T3 is the primary action; copying the title and
-// opening the PR are quieter. One line: where the full labels don't fit the width given, the short
+// the same). Opening the full T3 app is primary; Quick Chat, copying the title and opening the PR
+// are quieter. One line: where the full labels don't fit the width given, the short
 // ones do; a label never wraps. The PR action comes last because not every thread has one, so the
 // other two never move.
 Item {
@@ -15,7 +15,7 @@ Item {
   property string monoFamily: "monospace"
   // How copying this thread's title just ended: "" | "ok" | "failed". Shown on the copy action.
   property string copyState: ""
-  // The dropdown's expanded card has buttons for these two; there the line is the T3 key alone.
+  // The dropdown's expanded card has buttons for these actions.
   property bool secondary: true
   // The space the line keeps before the edge of what it sits in.
   property real margin: Style.space(16)
@@ -32,13 +32,19 @@ Item {
     property bool short: false
     spacing: Style.space(16)
     KeyAction {
-      key: "o"; text: parent.short ? "open" : "open T3"
+      key: "o"; text: parent.short ? "T3 app" : "open T3 app"
       colors: root.colors; fontFamily: root.fontFamily; monoFamily: root.monoFamily
       onClicked: root.actionRequested("focus")
     }
     KeyAction {
       visible: root.secondary
-      key: "c"; text: parent.short ? "copy" : "copy title"; quiet: true
+      key: "c"; text: parent.short ? "chat" : "Quick Chat"; iconName: "message-circle"; quiet: true
+      colors: root.colors; fontFamily: root.fontFamily; monoFamily: root.monoFamily
+      onClicked: root.actionRequested("quickChat")
+    }
+    KeyAction {
+      visible: root.secondary
+      key: "t"; text: parent.short ? "title" : "copy title"; quiet: true
       colors: root.colors; fontFamily: root.fontFamily; monoFamily: root.monoFamily
       feedback: root.copyState === "ok" ? "✓ copied" : root.copyState === "failed" ? "copy failed" : ""
       feedbackInk: root.copyState === "failed" ? root.colors.attentionInk : root.colors.text
