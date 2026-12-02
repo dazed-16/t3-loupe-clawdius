@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Shapes
 import qs.Commons
 import "../lib/Format.js" as Format
 import "../lib/IslandModel.js" as Island
@@ -39,8 +38,6 @@ Item {
   readonly property bool wide: width >= Style.space(670)
   readonly property int gap: Style.space(12)
   readonly property int sideWidth: wide ? Style.space(268) : 0
-  readonly property color stateColor: badge === "waiting" ? palette.needsYou : badge === "failed" ? palette.failed
-    : badge === "limited" ? palette.limit : badge === "done" ? palette.done : palette.crab
   implicitHeight: Math.max(Style.space(172), heroBody.implicitHeight + Style.space(34), wide ? limits.implicitHeight : 0)
 
   function requestCurrent() {
@@ -61,32 +58,11 @@ Item {
     radius: Style.space(18)
     gradient: Gradient {
       GradientStop { position: 0; color: root.palette.raised }
-      GradientStop { position: 1; color: root.palette.card }
+      GradientStop { position: 0.52; color: root.palette.card }
+      GradientStop { position: 1; color: root.palette.well }
     }
-    border.color: root.palette.line
+    border.color: root.palette.rim
     border.width: 1
-
-    Shape {
-      id: glow
-      anchors.fill: parent
-      anchors.margins: 1
-      visible: !!root.current
-      preferredRendererType: Shape.CurveRenderer
-      ShapePath {
-        strokeWidth: 0
-        strokeColor: "transparent"
-        fillGradient: RadialGradient {
-          centerX: glow.width * 0.34
-          centerY: glow.height * 1.5
-          centerRadius: glow.height * 1.3
-          focalX: centerX
-          focalY: centerY
-          GradientStop { position: 0.0; color: root.palette.alpha(root.stateColor, 0.21) }
-          GradientStop { position: 1.0; color: root.palette.alpha(root.stateColor, 0) }
-        }
-        PathRectangle { width: glow.width; height: glow.height; radius: Math.max(0, hero.radius - 1) }
-      }
-    }
 
     IslandCrab {
       id: actor
@@ -164,8 +140,11 @@ Item {
         width: Math.min(parent.width, requestLine.implicitWidth + Style.space(20))
         height: requestLine.implicitHeight + Style.space(12)
         radius: Style.space(11)
-        color: root.palette.well
-        border.color: root.palette.hairline
+        gradient: Gradient {
+          GradientStop { position: 0; color: root.palette.inset }
+          GradientStop { position: 1; color: root.palette.card }
+        }
+        border.color: root.palette.rim
         border.width: 1
         Text {
           id: requestLine
@@ -224,13 +203,15 @@ Item {
         width: Math.min(parent.width, actionLabel.implicitWidth + Style.space(25))
         height: Style.space(31)
         radius: height / 2
-        color: root.palette.primary
+        color: root.palette.raised
+        border.width: 1
+        border.color: root.palette.rim
         Text {
           id: actionLabel
           anchors.centerIn: parent
           text: root.current ? qsTr("Open thread") : qsTr("View threads")
           textFormat: Text.PlainText
-          color: root.palette.primaryInk
+          color: root.palette.strong
           font.family: root.palette.uiFamily
           font.pixelSize: Typo.bodySmall
           font.bold: true
@@ -242,6 +223,16 @@ Item {
         Accessible.role: Accessible.Button
         Accessible.name: actionLabel.text
       }
+    }
+
+    Rectangle {
+      visible: !!root.current
+      width: Style.space(6); height: width; radius: width / 2
+      color: root.palette.focus
+      anchors.right: hero.right
+      anchors.top: hero.top
+      anchors.rightMargin: Style.space(12)
+      anchors.topMargin: Style.space(12)
     }
 
     Column {
@@ -290,7 +281,7 @@ Item {
       y: Style.space(10)
       width: 1
       height: parent.height - y * 2
-      color: root.palette.hairline
+      color: root.palette.rim
     }
   }
 

@@ -16,7 +16,9 @@ PopupWindow {
   property bool pinned: false
   property bool reduceMotion: false
   property color rim: "transparent"
+  property color highlight: "transparent"
   property color tint: "#101315"
+  property color darkFalloff: tint
   property int islandWidth: Style.space(948)
   property int islandHeight: Style.space(220)
   property int padding: Style.spacing.popupPadding
@@ -51,11 +53,11 @@ PopupWindow {
   default property alias contentItem: holder.children
 
   color: "transparent"
-  visible: open || progress > 0
+  visible: progress > 0
   implicitWidth: Math.min(Style.space(948), widthLimit)
   implicitHeight: Math.min(Style.space(640), heightLimit)
   mask: Region {
-    item: root.open ? surface : null
+    item: Placement.maskItem(root.visible, surface)
     topLeftRadius: root.fromBottom || root.barPosition === "right" ? Style.space(22)
       : root.barPosition === "top" ? 0 : Style.space(12)
     topRightRadius: root.fromBottom || root.barPosition === "left" ? Style.space(22)
@@ -91,7 +93,7 @@ PopupWindow {
       if (!root.anchorWindow || !root.bar) return
       var w = root.anchorWindow
       var rect = Placement.popupRect(root.barPosition, w.width, w.height,
-        root.implicitWidth, root.implicitHeight, root.edgeGap)
+        root.implicitWidth, root.implicitHeight, root.barThickness, root.edgeGap)
       placement.rect.x = rect.x
       placement.rect.y = rect.y
     }
@@ -114,6 +116,8 @@ PopupWindow {
       barBackground: root.bar ? root.bar.background : root.tint
       tint: root.tint
       rim: root.rim
+      highlight: root.highlight
+      darkFalloff: root.darkFalloff
       alpha: 1
       shoulderRadius: Style.space(12)
       cornerRadius: Style.space(22)

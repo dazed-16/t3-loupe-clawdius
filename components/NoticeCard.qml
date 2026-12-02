@@ -25,8 +25,10 @@ Rectangle {
   readonly property int inset: Style.space(10)
 
   implicitHeight: Math.max(clawd.height, lines.implicitHeight, closeButton.height) + inset * 2
-  color: integrated ? "transparent" : islandPalette ? islandPalette.mix(islandPalette.card, tone, 0.08) : colors.surface || "transparent"
+  color: integrated ? islandPalette ? islandPalette.raised : colors.surfaceRaised || "transparent" : islandPalette ? islandPalette.raised : colors.surface || "transparent"
   radius: integrated ? 0 : islandPalette ? Style.space(18) : Style.cornerRadius
+  border.width: 1
+  border.color: islandPalette ? islandPalette.rim : colors.rim || "transparent"
 
   IslandCrab {
     id: clawd
@@ -58,7 +60,7 @@ Rectangle {
       text: root.notice ? root.notice.title : ""
       textFormat: Text.PlainText
       elide: Text.ElideRight
-      color: root.colors.text || "white"
+      color: root.islandPalette ? root.islandPalette.strong : root.colors.text || "white"
       font.family: Style.font.family
       font.pixelSize: Typo.body
       font.bold: true
@@ -70,7 +72,7 @@ Rectangle {
       text: root.notice ? root.notice.body : ""
       textFormat: Text.PlainText
       elide: Text.ElideRight
-      color: root.colors.textDim || "lightgray"
+      color: root.islandPalette ? root.islandPalette.muted : root.colors.textDim || "lightgray"
       font.family: Style.font.family
       font.pixelSize: Typo.bodySmall
     }

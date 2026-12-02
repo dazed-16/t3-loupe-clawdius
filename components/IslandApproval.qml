@@ -40,9 +40,12 @@ Rectangle {
   visible: active && (thread !== null || selectedKey !== "" || showWhenEmpty)
   implicitHeight: body.implicitHeight + Style.space(24)
   radius: Style.space(18)
-  color: palette.card
+  gradient: Gradient {
+    GradientStop { position: 0; color: root.palette.raised }
+    GradientStop { position: 1; color: root.palette.card }
+  }
   border.width: 1
-  border.color: palette.mix(palette.line, palette.needsYou, 0.4)
+  border.color: palette.rim
 
   function selectPreferred() {
     if (preferredKey) selectedKey = preferredKey
@@ -116,7 +119,7 @@ Rectangle {
 
   component CardButton: Button {
     foreground: root.palette.strong
-    accent: root.palette.needsYou
+    accent: root.palette.focus
     bordered: true
     focusable: true
     fontFamily: root.palette.uiFamily
@@ -139,7 +142,7 @@ Rectangle {
         visible: root.width >= Style.space(470)
         text: qsTr("Command approval")
         textFormat: Text.PlainText
-        color: root.palette.needsYouText
+        color: root.palette.muted
         font.family: root.palette.uiFamily
         font.pixelSize: Typo.bodySmall
         font.bold: true
@@ -178,7 +181,7 @@ Rectangle {
           compact: true
           allowAccept: !root.needsExpansion || root.expanded
           foreground: root.palette.strong
-          accent: root.palette.needsYou
+          accent: root.palette.focus
           muted: root.palette.muted
           fontFamily: root.palette.uiFamily
           onReviewRequested: root.expanded = true
@@ -221,7 +224,12 @@ Rectangle {
 
       background: Rectangle {
         radius: Style.space(8)
-        color: root.palette.well
+        gradient: Gradient {
+          GradientStop { position: 0; color: root.palette.inset }
+          GradientStop { position: 1; color: root.palette.card }
+        }
+        border.width: 1
+        border.color: root.palette.rim
       }
 
       Text {

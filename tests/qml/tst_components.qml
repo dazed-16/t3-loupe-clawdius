@@ -96,7 +96,7 @@ TestCase {
 
     keyClick(Qt.Key_Down)
     compare(island.homeSelection, 1)
-    compare(named(island, "islandNav:message-circle")[0].border.width, 2)
+    compare(named(island, "islandNav:message-circle")[0].border.width, 1)
     keyClick(Qt.Key_Return)
     compare(island.view, "attention")
     keyClick(Qt.Key_Right)
@@ -105,7 +105,7 @@ TestCase {
     compare(island.view, "agents")
     tryVerify(function() { return has(island, /^Beta task$/) })
     verify(has(island, /File search/))
-    compare(named(island, "islandNav:bot")[0].border.width, 2)
+    compare(named(island, "islandNav:bot")[0].border.width, 1)
     keyClick(Qt.Key_Down)
     tryVerify(function() { return svc.requested.indexOf("e:beta") >= 0 })
     keyClick(Qt.Key_C)

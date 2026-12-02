@@ -236,9 +236,9 @@ Item {
             Rectangle {
               anchors.fill: parent
               radius: Style.space(14)
-              color: entry.index === root.selection ? root.palette.selected : root.palette.card
-              border.width: entry.index === root.selection ? 2 : 1
-              border.color: entry.index === root.selection ? root.palette.focus : root.palette.hairline
+              color: entry.index === root.selection ? root.palette.selected : "transparent"
+              border.width: 1
+              border.color: entry.index === root.selection ? root.palette.focus : root.palette.rim
             }
             Item {
               x: Style.space(8)

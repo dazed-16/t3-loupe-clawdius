@@ -100,6 +100,7 @@ Panel {
     id: clawPalette
     fg: root.ink
     bg: root.theme ? root.theme.bar.background : Omarchy.Color.background
+    accentColor: Omarchy.Color.accent
     barColor: root.bar ? root.bar.background : "transparent"
   }
 
@@ -660,7 +661,9 @@ Panel {
     open: !root.opened && (root.islandOpen || !!root.currentNotice)
     reduceMotion: root.reduceMotion
     tint: clawPalette.surfaceBottom
+    darkFalloff: clawPalette.mix(clawPalette.island, clawPalette.shadowDark, 0.22)
     rim: clawPalette.rim
+    highlight: clawPalette.shadowLight
     padding: preview ? Style.spacing.popupPadding : Style.space(8)
     islandWidth: Style.space(preview ? 948 : 400)
     islandHeight: (preview ? (previewLoader.item ? previewLoader.item.implicitHeight : Style.space(220))

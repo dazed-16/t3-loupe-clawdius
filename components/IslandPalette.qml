@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Commons
 import qs.Commons as Commons
+import "../lib/Palette.js" as Palette
 
 // The crab's colors, worked out from the theme's ink (fg) and paper (bg), so
 // light and dark themes both read. On a monochrome desktop orange means
@@ -11,9 +12,11 @@ QtObject {
 
   property color fg: Commons.Color.foreground
   property color bg: Commons.Color.background
-  // The bar's own color: the island takes it exactly, so the two are one
-  // surface. Transparent (a theme preview) falls back to the mix below.
+  // Kept for older preview callers; soft-UI surfaces derive from the active
+  // theme background below so the bar remains the surrounding canvas.
   property color barColor: "transparent"
+  property color accentColor: Commons.Color.accent
+  readonly property var soft: Palette.deriveSoftUI({ background: bg, foreground: fg, accent: accentColor })
 
   function luminance(c) {
     function ch(v) { return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4) }
@@ -32,44 +35,45 @@ QtObject {
 
   // Text: strong for names and headlines, muted for captions, dim for done steps.
   // (Mixed toward the paper, not Qt.darker, which only darkens dark ink further.)
-  readonly property color strong: light ? mix(fg, "#000000", 0.5) : mix(fg, "#ffffff", 0.75)
-  readonly property color muted: mix(fg, bg, 0.35)
+  readonly property color strong: soft.text
+  readonly property color muted: soft.textDim
   readonly property color dim: mix(fg, bg, 0.5)
 
   // #D97757 is under 3:1 on white; #C15F3C is about 4:1.
-  readonly property color crab: light ? "#C15F3C" : "#D97757"
+  readonly property color crab: soft.text
   readonly property color idleCrab: muted
-  readonly property color needsYou: light ? "#B7791F" : "#E8A317"
-  readonly property color needsYouText: light ? "#9A6700" : "#F0B545"
-  readonly property color done: light ? "#1A7F37" : "#2DA44E"
-  readonly property color failed: light ? "#CF222E" : "#D1242F"
+  readonly property color needsYou: soft.textDim
+  readonly property color needsYouText: soft.textDim
+  readonly property color done: soft.textDim
+  readonly property color failed: soft.textDim
   // Out of usage: a session stopped by the limit, not by anything it did.
-  readonly property color limit: light ? "#8250DF" : "#A371F7"
+  readonly property color limit: soft.textDim
   // The posture nudge: calm, not a session's status.
-  readonly property color posture: light ? "#0E7C86" : "#3CBFC0"
+  readonly property color posture: soft.textDim
   // The island: near-black (Solitude's darker background) holding cards one
   // step lighter; the peek and menus sit one step above those.
-  readonly property color island: barColor.a > 0 ? alpha(barColor, 1)
-    : light ? mix(bg, fg, 0.05) : mix(bg, "#000000", 0.45)
-  readonly property color card: light ? bg : mix(bg, fg, 0.02)
-  readonly property color raised: light ? bg : mix(bg, fg, 0.06)
-  readonly property color well: light ? mix(bg, fg, 0.04) : mix(bg, "#000000", 0.3)
+  readonly property color island: soft.canvas
+  readonly property color card: soft.canvas
+  readonly property color raised: soft.raised
+  readonly property color well: soft.inset
   readonly property color hairline: alpha(fg, 0.07)
   readonly property color line: alpha(fg, 0.12)
 
   // Pills: the main action filled with ink, the rest a faint wash.
-  readonly property color primary: light ? fg : mix(fg, "#ffffff", 0.6)
-  readonly property color primaryInk: bg
+  readonly property color primary: soft.accent
+  readonly property color primaryInk: soft.accentInk
   readonly property color secondary: alpha(fg, 0.10)
 
   readonly property string uiFamily: Qt.application.font.family
-  readonly property color surfaceTop: mix(island, fg, light ? 0.025 : 0.075)
-  readonly property color surfaceBottom: mix(island, light ? fg : "#000000", 0.045)
+  readonly property color surfaceTop: soft.raised
+  readonly property color surfaceBottom: soft.canvas
   readonly property color glassTop: mix(surfaceTop, fg, light ? 0.045 : 0.10)
   readonly property color glassBottom: mix(surfaceTop, fg, light ? 0.09 : 0.02)
-  readonly property color rim: alpha(fg, light ? 0.21 : 0.22)
-  readonly property color shine: alpha(light ? "#ffffff" : fg, light ? 0.65 : 0.16)
-  readonly property color inset: mix(surfaceBottom, fg, light ? 0.07 : 0.035)
-  readonly property color selected: mix(raised, fg, light ? 0.10 : 0.15)
-  readonly property color focus: light ? mix(fg, "#000000", 0.18) : strong
+  readonly property color rim: soft.rim
+  readonly property color shine: soft.shadowLight
+  readonly property color inset: soft.inset
+  readonly property color selected: soft.raised
+  readonly property color focus: soft.accent
+  readonly property color shadowLight: soft.shadowLight
+  readonly property color shadowDark: soft.shadowDark
 }

@@ -24,7 +24,9 @@ Rectangle {
   height: implicitHeight
   radius: height / 2
   color: primary ? pal.primary : kind === "quiet" && !hover.hovered
-    ? "transparent" : pal.alpha(pal.fg, hover.hovered ? 0.16 : 0.08)
+    ? "transparent" : pal.raised
+  border.width: 1
+  border.color: primary || hover.hovered ? pal.focus : pal.rim
   opacity: enabled ? 1 : 0.55
 
   Row {

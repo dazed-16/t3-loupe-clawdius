@@ -8,6 +8,8 @@ Item {
   property color barBackground: "#101315"
   property color tint: "#101315"
   property color rim: "transparent"
+  property color highlight: "transparent"
+  property color darkFalloff: tint
   property real alpha: 1
   property real shoulderRadius: 12
   property real cornerRadius: 22
@@ -39,15 +41,29 @@ Item {
       fillRule: ShapePath.WindingFill
       strokeColor: "transparent"
       fillGradient: LinearGradient {
-        x1: root.edge === "left" ? 0 : root.edge === "right" ? root.width : root.width / 2
-        y1: root.edge === "bottom" ? root.height : root.edge === "top" ? 0 : root.height / 2
-        x2: root.edge === "left" ? root.width : root.edge === "right" ? 0 : root.width / 2
-        y2: root.edge === "bottom" ? 0 : root.edge === "top" ? root.height : root.height / 2
-        GradientStop { position: 0; color: root.barBackground }
-        GradientStop { position: 1; color: Qt.rgba(root.tint.r, root.tint.g, root.tint.b, root.tint.a * root.alpha) }
+          x1: root.edge === "left" ? 0 : root.edge === "right" ? root.width : 0
+          y1: root.edge === "bottom" ? root.height : 0
+          x2: root.edge === "left" ? root.width : root.edge === "right" ? 0 : root.width
+          y2: root.edge === "bottom" ? 0 : root.height
+          GradientStop { position: 0; color: Qt.rgba(root.tint.r, root.tint.g, root.tint.b, root.tint.a * root.alpha) }
+          GradientStop { position: 0.58; color: Qt.rgba(root.tint.r, root.tint.g, root.tint.b, root.tint.a * root.alpha) }
+          GradientStop { position: 1; color: Qt.rgba(root.darkFalloff.r, root.darkFalloff.g, root.darkFalloff.b, root.darkFalloff.a * root.alpha) }
       }
       PathSvg { path: root.outline() }
     }
+    ShapePath {
+      fillColor: "transparent"
+      strokeColor: root.highlight
+      strokeWidth: root.rim.a > 0 ? 1 : 0
+      PathSvg { path: root.rimPath() }
+    }
+  }
+
+  // Static inner highlight: the same top-left relief as the Quick Chat card.
+  Shape {
+    anchors.fill: parent
+    anchors.margins: 1
+    opacity: 0.42
     ShapePath {
       fillColor: "transparent"
       strokeColor: root.rim

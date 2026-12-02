@@ -25,6 +25,20 @@ test("contrast math matches WCAG reference points", () => {
   assert.equal(Palette.contrast("#777777", "#777777"), 1);
 });
 
+test("shared soft-UI tokens match axionmorph and follow other theme inputs", () => {
+  const soft = Palette.deriveSoftUI({ background: "#070703", foreground: "#bdbfad", accent: "#d5e86d" });
+  assert.equal(JSON.stringify(soft), JSON.stringify({
+    canvas: "#0f100a", raised: "#15160e", inset: "#0a0b06", rim: "#23251a",
+    text: "#bdbfad", textDim: "#969987", accent: "#d5e86d", accentInk: "#070703",
+    shadowLight: "#1f2115", shadowDark: "#030302",
+  }));
+  const other = Palette.deriveSoftUI({ background: "#202030", foreground: "#d0d0e0", accent: "#6495ed" });
+  assert.notEqual(other.canvas, soft.canvas);
+  assert.equal(other.accent, "#6495ed");
+  assert.ok(Palette.contrast(other.text, other.canvas) >= 4.5);
+  assert.ok(Palette.contrast(other.textDim, other.canvas) >= 4.5);
+});
+
 test("ensureContrast reaches the floor on light and dark backgrounds", () => {
   for (const bg of ["#ffffff", "#f2e9de", "#1a1b26", "#000000"]) {
     for (const c of ["#ffff00", "#00ff00", "#888888", "#ff8800"]) {

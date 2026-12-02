@@ -16,8 +16,11 @@ Rectangle {
   }).slice(0, 2) : []
 
   radius: Style.space(18)
-  color: palette.card
-  border.color: palette.line
+  gradient: Gradient {
+    GradientStop { position: 0; color: root.palette.raised }
+    GradientStop { position: 1; color: root.palette.card }
+  }
+  border.color: palette.rim
   border.width: 1
   implicitHeight: content.implicitHeight + Style.space(36)
 
@@ -91,7 +94,9 @@ Rectangle {
           width: parent.width
           height: Style.space(6)
           radius: height / 2
-          color: root.palette.alpha(root.palette.fg, 0.14)
+          color: root.palette.inset
+          border.width: 1
+          border.color: root.palette.rim
 
           Rectangle {
             width: parent.width * meter.used

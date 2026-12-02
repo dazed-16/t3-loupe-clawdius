@@ -154,8 +154,8 @@ Item {
     height: Style.space(36)
     radius: height / 2
     color: selected ? root.palette.selected : hover.hovered ? root.palette.secondary : "transparent"
-    border.width: keyboardHighlighted ? 2 : 0
-    border.color: root.palette.focus
+    border.width: 1
+    border.color: keyboardHighlighted ? root.palette.focus : root.palette.rim
     Row {
       anchors.centerIn: parent
       spacing: Style.space(6)
