@@ -631,9 +631,7 @@ Panel {
     open: !root.opened && (root.islandOpen || !!root.currentNotice)
     reduceMotion: root.reduceMotion
     tint: clawPalette.surfaceBottom
-    highlight: clawPalette.surfaceTop
     rim: clawPalette.rim
-    frostAlpha: root.bar && root.bar.background.a > 0 ? root.bar.background.a : 0.96
     padding: preview ? Style.spacing.popupPadding : Style.space(8)
     islandWidth: Style.space(preview ? 948 : 400)
     islandHeight: (preview ? (previewLoader.item ? previewLoader.item.implicitHeight : Style.space(220))
@@ -642,6 +640,7 @@ Panel {
     NoticeCard {
       id: noticeCard
       anchors.fill: parent
+      integrated: true
       visible: !noticePopup.preview
       notice: noticePopup.lastNotice
       animationPack: root.animationPack

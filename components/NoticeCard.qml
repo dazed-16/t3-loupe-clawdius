@@ -9,6 +9,7 @@ Rectangle {
   property var colors: ({})
   property QtObject islandPalette: null
   property bool reduceMotion: false
+  property bool integrated: false
   property string animationPack: "classic"
   readonly property bool hovered: hover.hovered
 
@@ -24,8 +25,8 @@ Rectangle {
   readonly property int inset: Style.space(10)
 
   implicitHeight: Math.max(clawd.height, lines.implicitHeight, closeButton.height) + inset * 2
-  color: islandPalette ? islandPalette.mix(islandPalette.card, tone, 0.08) : colors.surface || "transparent"
-  radius: islandPalette ? Style.space(18) : Style.cornerRadius
+  color: integrated ? "transparent" : islandPalette ? islandPalette.mix(islandPalette.card, tone, 0.08) : colors.surface || "transparent"
+  radius: integrated ? 0 : islandPalette ? Style.space(18) : Style.cornerRadius
 
   IslandCrab {
     id: clawd

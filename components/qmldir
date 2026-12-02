@@ -17,6 +17,7 @@ IslandPalette 1.0 IslandPalette.qml
 IslandPanel 1.0 IslandPanel.qml
 IslandPill 1.0 IslandPill.qml
 IslandPopup 1.0 IslandPopup.qml
+IslandSurface 1.0 IslandSurface.qml
 IslandMusic 1.0 IslandMusic.qml
 MusicClawd 1.0 MusicClawd.qml
 MusicTicker 1.0 MusicTicker.qml
