@@ -13,6 +13,7 @@ export interface Notice {
   body: string;
   at: number;
   pendingKind?: string;
+  provider?: string;
 }
 
 export const NOTICE_KINDS = {
@@ -94,7 +95,7 @@ export class TransitionDetector {
     const out: Notice[] = [];
     const where = `${b.project} · ${env}`;
     const make = (kind: NoticeKind, title: string, body: string): Notice => ({
-      kind, severity: NOTICE_KINDS[kind], envId: b.envId, threadId: b.id, title, body, at: now,
+      kind, severity: NOTICE_KINDS[kind], envId: b.envId, threadId: b.id, title, body, at: now, provider: b.provider,
     });
     // Subagent rows only report attention; their parent carries the milestones.
     const child = b.parentId !== "";

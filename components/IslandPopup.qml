@@ -50,28 +50,58 @@ PopupWindow {
   readonly property real heightProgress: ease((progress - 0.07) / 0.93)
   readonly property real contentProgress: ease((progress - 0.30) / 0.70)
 
-  default property alias contentItem: holder.children
+  default property alias islandContent: holder.children
 
   color: "transparent"
   visible: progress > 0
   implicitWidth: Math.min(Style.space(948), widthLimit)
   implicitHeight: Math.min(Style.space(640), heightLimit)
+  // The two shoulder cutouts match the circular arcs in IslandSurface.
   mask: Region {
-    item: Placement.maskItem(root.visible, surface)
-    topLeftRadius: root.fromBottom || root.barPosition === "right" ? Style.space(22)
-      : root.barPosition === "top" ? 0 : Style.space(12)
-    topRightRadius: root.fromBottom || root.barPosition === "left" ? Style.space(22)
-      : root.barPosition === "top" ? 0 : Style.space(12)
-    bottomLeftRadius: !root.fromBottom && (root.barPosition === "top" || root.barPosition === "right") ? Style.space(22)
-      : root.barPosition === "bottom" ? 0 : Style.space(12)
-    bottomRightRadius: !root.fromBottom && (root.barPosition === "top" || root.barPosition === "left") ? Style.space(22)
-      : root.barPosition === "bottom" ? 0 : Style.space(12)
-  }
+    readonly property int shoulder: skin.shoulder
+    readonly property int corner: skin.corner
+    x: surface.x + (root.vertical ? 0 : shoulder)
+    y: surface.y + (root.vertical ? shoulder : 0)
+    width: surface.width - (root.vertical ? 0 : 2 * shoulder)
+    height: surface.height - (root.vertical ? 2 * shoulder : 0)
+    topLeftRadius: root.fromBottom || root.barPosition === "right" ? corner : 0
+    topRightRadius: root.fromBottom || root.barPosition === "left" ? corner : 0
+    bottomLeftRadius: root.barPosition === "top" || root.barPosition === "right" ? corner : 0
+    bottomRightRadius: root.barPosition === "top" || root.barPosition === "left" ? corner : 0
 
-  onOpenChanged: {
-    if (!bar) return
-    if (open) bar.requestPopout(owner)
-    else if (bar.activePopout === owner) bar.releasePopout(owner)
+    Region {
+      id: leadingShoulder
+      x: surface.x + (root.barPosition === "right" ? surface.width - skin.shoulder : 0)
+      y: surface.y + (root.fromBottom ? surface.height - skin.shoulder : 0)
+      width: skin.shoulder
+      height: skin.shoulder
+
+      Region {
+        intersection: Intersection.Subtract
+        x: leadingShoulder.x; y: leadingShoulder.y
+        width: skin.shoulder; height: skin.shoulder
+        topLeftRadius: root.barPosition === "left" ? skin.shoulder : 0
+        topRightRadius: root.barPosition === "top" || root.barPosition === "right" ? skin.shoulder : 0
+        bottomRightRadius: root.fromBottom ? skin.shoulder : 0
+      }
+    }
+
+    Region {
+      id: trailingShoulder
+      x: surface.x + (root.barPosition === "left" ? 0 : surface.width - skin.shoulder)
+      y: surface.y + (root.barPosition === "top" ? 0 : surface.height - skin.shoulder)
+      width: skin.shoulder
+      height: skin.shoulder
+
+      Region {
+        intersection: Intersection.Subtract
+        x: trailingShoulder.x; y: trailingShoulder.y
+        width: skin.shoulder; height: skin.shoulder
+        topLeftRadius: root.barPosition === "top" ? skin.shoulder : 0
+        bottomLeftRadius: root.fromBottom || root.barPosition === "left" ? skin.shoulder : 0
+        bottomRightRadius: root.barPosition === "right" ? skin.shoulder : 0
+      }
+    }
   }
 
   HyprlandFocusGrab {
@@ -109,6 +139,7 @@ PopupWindow {
     opacity: Math.min(1, root.progress * 5)
 
     IslandSurface {
+      id: skin
       anchors.fill: parent
       edge: root.barPosition === "bottom" ? "bottom"
         : root.barPosition === "left" ? "left"

@@ -92,7 +92,13 @@ Panel {
   property bool islandPinned: false
   readonly property bool islandOpen: hoverOpen || islandPinned
   readonly property bool canHoverOpen: crabDisplay && visible && !opened && !keyboardView && !islandPinned && !!bar && !!screenObj
-  readonly property bool popupHovered: noticePopup.open && noticePopup.containsMouse
+  readonly property bool popupHovered: islandPopup.open && islandPopup.containsMouse
+  readonly property bool ownsPopout: !opened && !keyboardView && (islandOpen || !!currentNotice)
+  onOwnsPopoutChanged: {
+    if (!bar) return
+    if (ownsPopout) bar.requestPopout(noticeOwner)
+    else bar.releasePopout(noticeOwner)
+  }
   readonly property bool pointerOverTrigger: button.tooltipHovered
     || (clockZone.overClock && !launcher.tooltipHovered && !spotifyButton.tooltipHovered)
 
@@ -122,7 +128,6 @@ Panel {
     if (keyboardView) return false
     if (!opened && bar.activePopout && bar.activePopout !== noticeOwner) return false
     if (currentNotice && currentNotice.severity === "attention" && notice.severity !== "attention") return false
-    noticePopup.preview = islandOpen
     currentNotice = notice
     noticeExpiry.restart()
     return true
@@ -189,9 +194,9 @@ Panel {
       return
     }
     if (opened) close()
-    noticeOwner.close()
-    keyboardWindowCreated = true
+    closeIsland()
     keyboardView = view
+    keyboardWindowCreated = true
   }
 
   function launchT3(row) {
@@ -221,7 +226,6 @@ Panel {
     hoverDelay.stop()
     hoverClose.stop()
     hoverOpen = false
-    if (currentNotice && !islandPinned) noticePopup.preview = false
   }
 
   function closeIsland() {
@@ -239,7 +243,6 @@ Panel {
     } else if (commandApprovalPending) {
       reviewApproval("")
     } else {
-      noticePopup.preview = true
       islandPinned = true
     }
   }
@@ -253,7 +256,6 @@ Panel {
   onPopupHoveredChanged: updateHover()
   onPointerOverTriggerChanged: updateHover()
   onIslandOpenChanged: if (service) service.openPreviews = Math.max(0, service.openPreviews + (islandOpen ? 1 : -1))
-  onCurrentNoticeChanged: if (currentNotice) noticePopup.lastNotice = currentNotice
   onOpenedChanged: {
     if (service) service.openPanels = Math.max(0, service.openPanels + (opened ? 1 : -1))
     if (opened) {
@@ -293,9 +295,9 @@ Panel {
     screen: screenName, display: display, crabVisible: crab.visible, crabWidth: crab.width,
     crabMood: crab.mood, crabColor: String(crab.color), spritePixels: crab.pixels.length, spriteStep: crab.step,
     animationPack: animationPack, usingPack: crab.usingPack, animationFrame: crab.animationFrame, animationFrames: crab.animationFrames,
-    hoverOpen: hoverOpen, popupOpen: noticePopup.open, pinned: opened, islandPinned: islandPinned,
+    hoverOpen: hoverOpen, popupOpen: ownsPopout, pinned: opened, islandPinned: islandPinned,
     pointerOverBar: pointerOverTrigger, pointerOverPopup: popupHovered, keyboardView: keyboardView,
-    islandView: previewLoader.item ? previewLoader.item.view : "", islandProgress: noticePopup.progress,
+    islandView: previewLoader.item ? previewLoader.item.view : "", islandProgress: islandPopup.open ? islandPopup.progress : noticePopup.progress,
     musicTickerVisible: spotifyButton.visible, musicTickerWidth: showMusicTicker ? spotifyButton.width : 0,
     musicTickerPlaying: showMusicTicker && spotifyPlaying,
     launcherVisible: launcher.visible, launcherWidth: launcher.width
@@ -561,7 +563,7 @@ Panel {
       id: clockHover
       blocking: false
       onPointChanged: {
-        if (!hovered || !clockZone.overClock || !root.animateCrab || noticePopup.open) return
+        if (!hovered || !clockZone.overClock || !root.animateCrab || root.ownsPopout) return
         var atOuterEdge = root.bar.position === "bottom"
           ? point.position.y >= clockZone.height - Style.space(3) : point.position.y < Style.space(3)
         if (atOuterEdge && !edgeRipple.atEdge) {
@@ -614,6 +616,10 @@ Panel {
 
   QtObject {
     id: noticeOwner
+    function closeForPopoutSwitch() {
+      if (root.keyboardView) root.closeIsland()
+      else close()
+    }
     function close() {
       root.dismissNotice()
       root.closeIsland()
@@ -626,7 +632,6 @@ Panel {
     onTriggered: {
       if (!root.canHoverOpen || !root.pointerOverTrigger) return
       if (root.bar.activePopout && root.bar.activePopout !== noticeOwner) return
-      noticePopup.preview = true
       root.hoverOpen = true
     }
   }
@@ -644,49 +649,46 @@ Panel {
     interval: 7000
     onTriggered: {
       var hovered = root.opened ? root.content && root.content.noticeHovered
+        : root.keyboardView ? keyboardLoader.item && keyboardLoader.item.noticeEngaged
         : root.islandOpen ? previewLoader.item && previewLoader.item.noticeHovered : noticePopup.containsMouse
       if (hovered) restart()
       else root.dismissNotice()
     }
   }
 
-  IslandPopup {
+  NoticePopup {
     id: noticePopup
-    property var lastNotice: null
-    property bool preview: false
+    anchorItem: button
+    bar: root.bar
+    open: !root.opened && !root.islandOpen && !root.keyboardView && !!root.currentNotice
+    notice: root.currentNotice
+    service: root.service
+    animationPack: root.animationPack
+    colors: root.theme ? root.theme.popup : ({})
+    palette: clawPalette
+    reduceMotion: root.reduceMotion
+    onActivated: root.activateNotice()
+    onDismissed: root.dismissNotice()
+  }
+
+  IslandPopup {
+    id: islandPopup
     anchorItem: button
     owner: noticeOwner
     bar: root.bar
     pinned: root.islandPinned
-    open: !root.opened && (root.islandOpen || !!root.currentNotice)
+    open: !root.opened && root.islandOpen
     reduceMotion: root.reduceMotion
     tint: clawPalette.surfaceBottom
     darkFalloff: clawPalette.mix(clawPalette.island, clawPalette.shadowDark, 0.22)
     rim: clawPalette.rim
     highlight: clawPalette.shadowLight
-    padding: preview ? Style.spacing.popupPadding : Style.space(8)
-    islandWidth: Style.space(preview ? 948 : 400)
-    islandHeight: (preview ? (previewLoader.item ? previewLoader.item.implicitHeight : Style.space(220))
-      : noticeCard.implicitHeight) + padding + edgePadding
-
-    NoticeCard {
-      id: noticeCard
-      anchors.fill: parent
-      integrated: true
-      visible: !noticePopup.preview
-      notice: noticePopup.lastNotice
-      animationPack: root.animationPack
-      colors: root.theme ? root.theme.popup : ({})
-      islandPalette: clawPalette
-      reduceMotion: root.reduceMotion || !noticePopup.open
-      onActivated: root.activateNotice()
-      onDismissed: root.dismissNotice()
-    }
+    islandHeight: (previewLoader.item ? previewLoader.item.implicitHeight : Style.space(220)) + padding + edgePadding
 
     Loader {
       id: previewLoader
       anchors.fill: parent
-      active: noticePopup.preview && noticePopup.visible
+      active: islandPopup.visible
       sourceComponent: IslandPanel {
         palette: clawPalette
         service: root.service
@@ -714,16 +716,17 @@ Panel {
   }
 
   Loader {
+    id: keyboardLoader
     active: root.keyboardWindowCreated
     sourceComponent: CenteredWindow {
       id: keyboardWindow
+      readonly property bool noticeEngaged: keyboardIsland.noticeHovered || keyboardIsland.noticeFocused
       open: root.keyboardView !== ""
       bar: root.bar
       owner: keyboardOwner
       screen: root.screenObj
       palette: clawPalette
       reduceMotion: root.reduceMotion
-      onDismissRequested: keyboardOwner.close()
       onOpenChanged: if (open) Qt.callLater(function() { if (open) keyboardIsland.forceActiveFocus() })
 
       IslandPanel {
@@ -738,6 +741,12 @@ Panel {
         active: root.keyboardView !== ""
         pinned: true
         keyboardMode: true
+        notice: root.currentNotice
+        onNoticeActivated: root.activateNotice()
+        onNoticeDismissed: {
+          root.dismissNotice()
+          keyboardIsland.forceActiveFocus()
+        }
         availableHeight: keyboardWindow.card.tallest - 2 * keyboardWindow.padding
         reduceMotion: root.reduceMotion
         onCloseRequested: keyboardOwner.close()
@@ -807,7 +816,6 @@ Panel {
       screen: root.screenObj
       palette: clawPalette
       reduceMotion: root.reduceMotion
-      onDismissRequested: root.close()
       onOpenChanged: if (open) Qt.callLater(function() { floatContent.keyCatcher.forceActiveFocus() })
 
       ThreadsPanel {

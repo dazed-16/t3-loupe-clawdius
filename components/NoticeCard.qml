@@ -9,7 +9,11 @@ Rectangle {
   property var colors: ({})
   property QtObject islandPalette: null
   property bool reduceMotion: false
-  property bool integrated: false
+  property bool pill: false
+  property bool keyboardEnabled: pill
+  readonly property bool keyboardFocused: openButton.activeFocus || closeButton.activeFocus
+  function focusAction() { openButton.forceActiveFocus(Qt.TabFocusReason) }
+  property var service: null
   property string animationPack: "classic"
   readonly property bool hovered: hover.hovered
 
@@ -22,13 +26,14 @@ Rectangle {
     : mood === "failed" ? colors.attention
     : mood === "sleep" ? colors.warning
     : colors.accent) || "#d97757"
-  readonly property int inset: Style.space(10)
+  readonly property int inset: Style.space(pill ? 16 : 10)
 
-  implicitHeight: Math.max(clawd.height, lines.implicitHeight, closeButton.height) + inset * 2
-  color: integrated ? islandPalette ? islandPalette.raised : colors.surfaceRaised || "transparent" : islandPalette ? islandPalette.raised : colors.surface || "transparent"
-  radius: integrated ? 0 : islandPalette ? Style.space(18) : Style.cornerRadius
+  implicitHeight: Math.max(clawd.height, lines.implicitHeight, closeButton.height) + Style.space(10) * 2
+  color: islandPalette ? islandPalette.raised : colors.surface || "transparent"
+  radius: pill ? height / 2 : islandPalette ? Style.space(18) : Style.cornerRadius
   border.width: 1
-  border.color: islandPalette ? islandPalette.rim : colors.rim || "transparent"
+  border.color: openButton.activeFocus && keyboardEnabled && islandPalette ? islandPalette.strong
+    : islandPalette ? islandPalette.rim : colors.rim || "transparent"
 
   IslandCrab {
     id: clawd
@@ -37,12 +42,13 @@ Rectangle {
     anchors.verticalCenter: parent.verticalCenter
     unit: Math.max(1, Math.round(Style.space(2)))
     pal: root.islandPalette
+    atlas: root.service && root.service.noticePet ? root.service.noticePet(root.notice) : ""
     color: root.islandPalette ? (root.mood === "sleep" || root.mood === "failed" ? root.islandPalette.idleCrab : root.islandPalette.crab) : root.tone
     mood: root.mood
     animationPack: root.animationPack
-    badge: root.mood === "sleep" ? "limited" : root.mood === "idle" ? "" : root.mood
+    badge: root.pill ? "" : root.mood === "sleep" ? "limited" : root.mood === "idle" ? "" : root.mood
     ring: root.color
-    animate: visible && root.notice !== null && !root.reduceMotion && !Style.reduceMotion
+    animate: !root.pill && visible && root.notice !== null && !root.reduceMotion && !Style.reduceMotion
   }
 
   Column {
@@ -78,11 +84,28 @@ Rectangle {
     }
   }
 
+  Rectangle {
+    visible: root.pill && !!root.islandPalette && root.notice && root.notice.severity === "attention"
+    anchors.left: clawd.left
+    anchors.bottom: clawd.bottom
+    width: Style.space(7)
+    height: width
+    radius: width / 2
+    color: root.islandPalette ? root.islandPalette.primary : "transparent"
+  }
+
   HoverHandler { id: hover }
 
   MouseArea {
+    id: openButton
     anchors.fill: parent
     cursorShape: Qt.PointingHandCursor
+    activeFocusOnTab: root.keyboardEnabled
+    KeyNavigation.tab: closeButton
+    Keys.onReturnPressed: event => { if (!event.isAutoRepeat) root.activated() }
+    Keys.onEnterPressed: event => { if (!event.isAutoRepeat) root.activated() }
+    Keys.onSpacePressed: event => { if (!event.isAutoRepeat) root.activated() }
+    Keys.onEscapePressed: event => { if (root.keyboardEnabled) root.dismissed(); else event.accepted = false }
     onClicked: root.activated()
     Accessible.role: Accessible.Button
     Accessible.name: heading.text
@@ -98,6 +121,11 @@ Rectangle {
     anchors.verticalCenter: parent.verticalCenter
     cursorShape: Qt.PointingHandCursor
     hoverEnabled: true
+    activeFocusOnTab: root.keyboardEnabled
+    Keys.onReturnPressed: root.dismissed()
+    Keys.onEnterPressed: root.dismissed()
+    Keys.onSpacePressed: root.dismissed()
+    Keys.onEscapePressed: event => { if (root.keyboardEnabled) root.dismissed(); else event.accepted = false }
     onClicked: root.dismissed()
     Accessible.role: Accessible.Button
     Accessible.name: qsTr("Dismiss notification")
@@ -105,8 +133,8 @@ Rectangle {
 
     Rectangle {
       anchors.fill: parent
-      radius: Style.cornerRadius
-      color: closeButton.containsMouse ? root.colors.surfaceRaised || "transparent" : "transparent"
+      radius: root.pill ? height / 2 : Style.cornerRadius
+      color: closeButton.containsMouse || closeButton.activeFocus ? (root.islandPalette ? root.islandPalette.well : root.colors.surfaceRaised || "transparent") : "transparent"
     }
     LucideIcon {
       anchors.centerIn: parent

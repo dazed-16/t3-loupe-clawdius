@@ -23,13 +23,15 @@ QtObject {
     if (!Notices.wanted(n, settings, service ? service.openPanels : 0)) return
     var shown = Notices.text(n, settings)
     var key = n.envId && n.threadId ? n.envId + ":" + n.threadId : ""
-    deliver(n.kind, n.severity, key, shown.title, shown.body, n.pendingKind)
+    deliver(n, key, shown.title, shown.body)
   }
 
-  function deliver(kind, severity, key, title, details, pendingKind) {
+  function deliver(n, key, title, details) {
+    var severity = n.severity
     var target = service ? service.widgetOnFocusedMonitor() : null
     if (target && target.showNotice({
-      kind: kind, severity: severity, key: key, pendingKind: pendingKind,
+      kind: n.kind, severity: severity, key: key, pendingKind: n.pendingKind,
+      envId: n.envId, provider: n.provider,
       title: title.replace(/\s+/g, " ").slice(0, 160),
       body: details.replace(/\s+/g, " ").slice(0, 400)
     })) return

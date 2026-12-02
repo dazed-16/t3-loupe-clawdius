@@ -5,7 +5,7 @@ import Quickshell.Wayland
 import qs.Commons
 
 // Experimental presentation: the panel as a centered floating card over a dimmed
-// backdrop, sized for many threads. Click outside or press Esc to close.
+// backdrop, sized for many threads. Press Esc to close.
 PanelWindow {
   id: win
 
@@ -21,11 +21,10 @@ PanelWindow {
   readonly property alias card: card
   readonly property real padding: Style.spacing.popupPadding + Style.space(6)
 
-  signal dismissRequested()
-
   readonly property bool shown: open
   visible: open || card.opacity > 0.01
   color: "transparent"
+  mask: Region { item: card; radius: card.radius }
   anchors { top: true; bottom: true; left: true; right: true }
   exclusionMode: ExclusionMode.Ignore
   WlrLayershell.namespace: "t3-loupe"
@@ -46,10 +45,6 @@ PanelWindow {
     // Strong enough to read on dark themes, where a light dim barely registers.
     opacity: win.open ? 0.40 : 0
     Behavior on opacity { NumberAnimation { duration: win.reduceMotion ? 0 : Style.duration(180); easing.type: Easing.OutCubic } }
-    MouseArea {
-      anchors.fill: parent
-      onClicked: win.dismissRequested()
-    }
   }
 
   RectangularShadow {
@@ -96,9 +91,6 @@ PanelWindow {
       border.color: win.palette.shine
       opacity: 0.38
     }
-
-    // Swallow clicks so they don't reach the backdrop.
-    MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
 
     Item {
       id: slot

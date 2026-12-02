@@ -6,6 +6,7 @@ import Quickshell.Io
 import qs.Commons
 import "components"
 import "lib/Pets.js" as Pets
+import "lib/IslandModel.js" as Island
 
 // Shared service: owns the t3-loupe process, the theme palette and notifications.
 // Bar widgets (one per monitor, in any bar or the Notch Strip) read from here.
@@ -54,6 +55,27 @@ Item {
     return files
   }
   readonly property var selectedPets: Pets.selected(settings.agentPets, petFiles)
+  readonly property var providerPets: settings.providerPets || ({})
+
+  function setProviderPet(provider, choice) {
+    if (provider !== "codex" && provider !== "claude") return
+    if (choice !== "auto" && Pets.providerChoice(provider, { [provider]: choice }, petFiles) === "auto") return
+    var next = Object.assign({}, providerPets)
+    next[provider] = choice
+    setSetting("providerPets", next)
+  }
+
+  function threadPet(row) {
+    if (!row) return ""
+    var family = Island.threadProviderFamily(row.provider, row.envId, environments)
+    return Pets.atlasFor("", [], petFiles, family, providerPets)
+  }
+
+  function noticePet(notice) {
+    if (!notice) return ""
+    return threadPet(notice.provider ? notice : rowByKey(notice.key))
+  }
+
   // Panel text size: a pixel bump over the shell's type scale, saved as settings.json "textSize".
   // The footer control and +/- step through four presets; the default is the smallest.
   readonly property var textSizes: [0, 2, 4, 6]

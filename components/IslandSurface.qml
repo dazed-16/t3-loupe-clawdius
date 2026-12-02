@@ -14,25 +14,28 @@ Item {
   property real shoulderRadius: 12
   property real cornerRadius: 22
 
+  readonly property bool vertical: edge === "left" || edge === "right"
+  readonly property int shoulder: Math.floor(Math.min(shoulderRadius, width / 3, height / 3))
+  readonly property int corner: Math.floor(Math.max(0, Math.min(cornerRadius,
+    width / 2 - (vertical ? 0 : shoulder), height / 2 - (vertical ? shoulder : 0), (vertical ? width : height) - shoulder)))
+
   function outline() {
-    var w = width, h = height, s = Math.min(shoulderRadius, w / 3, h / 3)
-    var r = Math.min(cornerRadius, w / 2, h / 2)
+    var w = width, h = height, s = shoulder, r = corner
     if (edge === "bottom")
-      return `M 0 ${h-s} C 0 ${h-s/2} ${s/2} ${h} ${s} ${h} L ${w-s} ${h} C ${w-s/2} ${h} ${w} ${h-s/2} ${w} ${h-s} L ${w} ${r} Q ${w} 0 ${w-r} 0 L ${r} 0 Q 0 0 0 ${r} Z`;
+      return `M 0 ${h} A ${s} ${s} 0 0 0 ${s} ${h-s} L ${s} ${r} A ${r} ${r} 0 0 1 ${s+r} 0 L ${w-s-r} 0 A ${r} ${r} 0 0 1 ${w-s} ${r} L ${w-s} ${h-s} A ${s} ${s} 0 0 0 ${w} ${h} Z`;
     if (edge === "left")
-      return `M ${s} 0 C ${s/2} 0 0 ${s/2} 0 ${s} L 0 ${h-s} C 0 ${h-s/2} ${s/2} ${h} ${s} ${h} L ${w-r} ${h} Q ${w} ${h} ${w} ${h-r} L ${w} ${r} Q ${w} 0 ${w-r} 0 Z`;
+      return `M 0 0 A ${s} ${s} 0 0 0 ${s} ${s} L ${w-r} ${s} A ${r} ${r} 0 0 1 ${w} ${s+r} L ${w} ${h-s-r} A ${r} ${r} 0 0 1 ${w-r} ${h-s} L ${s} ${h-s} A ${s} ${s} 0 0 0 0 ${h} Z`;
     if (edge === "right")
-      return `M ${r} 0 Q 0 0 0 ${r} L 0 ${h-r} Q 0 ${h} ${r} ${h} L ${w-s} ${h} C ${w-s/2} ${h} ${w} ${h-s/2} ${w} ${h-s} L ${w} ${s} C ${w} ${s/2} ${w-s/2} 0 ${w-s} 0 Z`;
-    return `M 0 0 L ${w} 0 C ${w-s/3} 0 ${w-s} ${s/3} ${w-s} ${s} L ${w-s} ${h-r} Q ${w-s} ${h} ${w-s-r} ${h} L ${s+r} ${h} Q ${s} ${h} ${s} ${h-r} L ${s} ${s} C ${s} ${s/3} ${s/3} 0 0 0 Z`;
+      return `M ${w} ${h} A ${s} ${s} 0 0 0 ${w-s} ${h-s} L ${r} ${h-s} A ${r} ${r} 0 0 1 0 ${h-s-r} L 0 ${s+r} A ${r} ${r} 0 0 1 ${r} ${s} L ${w-s} ${s} A ${s} ${s} 0 0 0 ${w} 0 Z`;
+    return `M 0 0 L ${w} 0 A ${s} ${s} 0 0 0 ${w-s} ${s} L ${w-s} ${h-r} A ${r} ${r} 0 0 1 ${w-s-r} ${h} L ${s+r} ${h} A ${r} ${r} 0 0 1 ${s} ${h-r} L ${s} ${s} A ${s} ${s} 0 0 0 0 0 Z`;
   }
 
   function rimPath() {
-    var w = width, h = height, s = Math.min(shoulderRadius, w / 3, h / 3)
-    var r = Math.min(cornerRadius, w / 2, h / 2)
-    if (edge === "bottom") return `M 0 ${h-s} C 0 ${h-s/2} ${s/2} ${h} ${s} ${h} L ${w-s} ${h} C ${w-s/2} ${h} ${w} ${h-s/2} ${w} ${h-s} L ${w} ${r} Q ${w} 0 ${w-r} 0 M ${r} 0 Q 0 0 0 ${r} L 0 ${h-s}`;
-    if (edge === "left") return `M ${s} 0 C ${s/2} 0 0 ${s/2} 0 ${s} L 0 ${h-s} C 0 ${h-s/2} ${s/2} ${h} ${s} ${h} L ${w-r} ${h} Q ${w} ${h} ${w} ${h-r} L ${w} ${r} Q ${w} 0 ${w-r} 0`;
-    if (edge === "right") return `M ${r} 0 Q 0 0 0 ${r} L 0 ${h-r} Q 0 ${h} ${r} ${h} L ${w-s} ${h} C ${w-s/2} ${h} ${w} ${h-s/2} ${w} ${h-s} L ${w} ${s} C ${w} ${s/2} ${w-s/2} 0 ${w-s} 0`;
-    return `M ${s} ${s} L ${s} ${h-r} Q ${s} ${h} ${s+r} ${h} L ${w-s-r} ${h} Q ${w-s} ${h} ${w-s} ${h-r} L ${w-s} ${s}`;
+    var w = width, h = height, s = shoulder, r = corner
+    if (edge === "bottom") return `M ${s} ${h-s} L ${s} ${r} A ${r} ${r} 0 0 1 ${s+r} 0 L ${w-s-r} 0 A ${r} ${r} 0 0 1 ${w-s} ${r} L ${w-s} ${h-s}`;
+    if (edge === "left") return `M ${s} ${s} L ${w-r} ${s} A ${r} ${r} 0 0 1 ${w} ${s+r} L ${w} ${h-s-r} A ${r} ${r} 0 0 1 ${w-r} ${h-s} L ${s} ${h-s}`;
+    if (edge === "right") return `M ${w-s} ${h-s} L ${r} ${h-s} A ${r} ${r} 0 0 1 0 ${h-s-r} L 0 ${s+r} A ${r} ${r} 0 0 1 ${r} ${s} L ${w-s} ${s}`;
+    return `M ${w-s} ${s} L ${w-s} ${h-r} A ${r} ${r} 0 0 1 ${w-s-r} ${h} L ${s+r} ${h} A ${r} ${r} 0 0 1 ${s} ${h-r} L ${s} ${s}`;
   }
 
   Shape {

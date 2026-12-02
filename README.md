@@ -181,6 +181,7 @@ These settings live in `~/.config/t3-loupe/settings.json`. The file is optional 
 | `node` | `node` on the shell's `PATH` | Full path to a Node binary, from `which node` |
 | `presentation` | unset | `centered` or `dropdown`. If set, it wins over the bar setting |
 | `agentPets` | installed pets | Pet IDs selected in **Agents → Pets** |
+| `providerPets` | `{}` | Set Codex and Claude pets in **Agents → Pets**. Each provider accepts `auto`, `clawd`, or an installed pet ID. |
 | `musicArtwork` | `true` | Fetch the current cover from Spotify’s image CDN when Music is open |
 | `textSize` | `0` | `0`, `2`, `4` or `6` pixels on top of the shell's type scale |
 | `demo` | `false` | `true` for the demo feed, `"offline"` for expired pairings and no threads |

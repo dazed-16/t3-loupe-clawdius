@@ -11,6 +11,7 @@ Item {
   property string mood: "idle"
   property real unit: 6
   property color color: pal ? pal.crab : "#D97757"
+  property url atlas: ""
   property bool sweat: false
   property bool animate: true
   property string animationPack: "classic"
@@ -29,15 +30,26 @@ Item {
   width: implicitWidth
   height: implicitHeight
 
+  Image {
+    id: atlasImage
+    anchors.fill: parent
+    source: root.atlas
+    visible: status === Image.Ready
+    sourceClipRect: Qt.rect(0, 0, 64, 70)
+    fillMode: Image.PreserveAspectFit
+    smooth: false
+  }
+
   Clawd {
     id: clawd
+    visible: atlasImage.status !== Image.Ready
     unit: root.unit
     color: root.color
     mood: root.mood
     animationPack: root.animationPack
     large: root.large
     sweat: root.sweat
-    animate: root.animate
+    animate: visible && root.animate
 
     // Bob along while typing, hop while celebrating, sag when it failed.
     transform: Translate {

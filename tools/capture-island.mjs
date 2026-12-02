@@ -13,6 +13,11 @@ try {
   for (const folder of ["components", "lib", "tools/island-capture"]) {
     cpSync(join(root, folder), join(tmp, folder), { recursive: true });
   }
+  const configDir = join(tmp, "config");
+  mkdirSync(configDir, { recursive: true });
+  const atlas = process.env.T3_LOUPE_CAPTURE_ATLAS;
+  if (!atlas) throw new Error("Set T3_LOUPE_CAPTURE_ATLAS to an installed Codex pet atlas");
+  cpSync(atlas, join(tmp, "tools/island-capture/collie.png"));
   cpSync(join(root, "ThreadsPanel.qml"), join(tmp, "ThreadsPanel.qml"));
   mkdirSync(join(tmp, "qs/Commons"), { recursive: true });
   writeFileSync(join(tmp, "qs/Commons/qmldir"), "module qs.Commons\nsingleton Style 1.0 Style.qml\nsingleton Color 1.0 Color.qml\nsingleton I18n 1.0 I18n.qml\n");
@@ -60,7 +65,7 @@ import QtQuick
 QtObject { readonly property QtObject players: QtObject { property var values: [] } }
 `);
   const result = spawnSync(runner, ["-import", tmp, "-input", join(tmp, "tools/island-capture")], {
-    env: { ...process.env, QT_QPA_PLATFORM: "offscreen", QML_DISABLE_DISK_CACHE: "1" },
+    env: { ...process.env, T3_LOUPE_CONFIG_DIR: configDir, QT_QPA_PLATFORM: "offscreen", QML_DISABLE_DISK_CACHE: "1" },
     encoding: "utf8",
     timeout: 60_000,
   });

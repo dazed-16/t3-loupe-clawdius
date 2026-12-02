@@ -28,6 +28,11 @@ Item {
 
   Keys.onPressed: function(event) {
     if (!root.keyboardMode || (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) return
+    if (banner.visible && event.key === Qt.Key_Tab && !banner.keyboardFocused) {
+      banner.focusAction()
+      event.accepted = true
+      return
+    }
     event.accepted = true
     if (approval.visible && (event.key === Qt.Key_Y || event.key === Qt.Key_N)) {
       if (!event.isAutoRepeat) approval.handleKey(event.key)
@@ -139,6 +144,7 @@ Item {
   readonly property bool showNavLabels: width >= Style.space(590)
   readonly property real navButtonWidth: Math.max(1, (width - Style.space(22)) / 6)
   readonly property bool noticeHovered: banner.hovered
+  readonly property bool noticeFocused: banner.keyboardFocused
   implicitHeight: layout.implicitHeight + 1
 
   component NavButton: Rectangle {
@@ -194,6 +200,8 @@ Item {
       height: implicitHeight
       visible: !root.approvalOnly && !!notice
       notice: root.notice
+      keyboardEnabled: root.keyboardMode
+      service: root.service
       animationPack: root.animationPack
       colors: root.service ? root.service.theme.popup : ({})
       islandPalette: root.palette

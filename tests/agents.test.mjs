@@ -34,6 +34,7 @@ test("agents only expose a reported running tool label", () => {
       { status: "completed", label: "Read file" }, { status: "running", label: "Searching" },
     ] }];
   const result = Island.agents(rows, [{ id: "e", state: "live", stale: false, providers: [] }], {});
+  assert.equal(result[0].providerFamily, "mystery");
   assert.equal(result[0].tool, "");
   assert.equal(result[0].provider, "mystery");
   assert.equal(result[0].model, "");
@@ -57,4 +58,27 @@ test("agents includes active sessions and provider-native subagents without acti
     ["Starting task", "subagent", "queued", true],
     ["Parent session", "session", "working", true],
   ]);
+  assert.deepEqual(Array.from(result, entry => entry.providerFamily), ["claude", "codex", "codex"]);
+});
+
+const Pets = loadQmlJs(`${root}lib/Pets.js`);
+
+test("provider pets override the rotation and fall back to the existing choice", () => {
+  const installed = [{ id: "red-panda", url: "panda.png" }, { id: "collie", url: "collie.png" }];
+  const rotation = ["red-panda"];
+  const settings = { codex: "collie", claude: "clawd", cursor: "collie" };
+  const providers = [{ id: "e", providers: [{ id: "personal", driver: "codex", name: "Personal" }] }];
+  for (const [raw, family, atlas] of [
+    ["codex", "codex", "collie.png"], ["personal", "codex", "collie.png"],
+    ["claudeAgent", "claude", ""], ["Claude Code", "claude", ""], ["claude", "claude", ""],
+    ["cursor", "cursor", "panda.png"],
+  ]) {
+    assert.equal(Island.threadProviderFamily(raw, "e", providers), family);
+    assert.equal(Pets.atlasFor("thread", rotation, installed, family, settings), atlas);
+  }
+  for (const setting of [{ codex: "auto" }, {}, undefined, { codex: "uninstalled" }]) {
+    assert.equal(Pets.atlasFor("thread", rotation, installed, "codex", setting), "panda.png");
+    assert.equal(Pets.atlasFor("thread", [], installed, "codex", setting), "");
+  }
+  assert.equal(Pets.atlasFor("thread", [], installed, "codex", settings), "collie.png");
 });

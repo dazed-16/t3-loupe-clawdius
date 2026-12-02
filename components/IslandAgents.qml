@@ -16,6 +16,7 @@ Item {
   property int selection: 0
   property string selectionKey: ""
   property bool managingPets: false
+  property int petScope: 0
   property int petCursor: 0
   property string petSelectionKey: "clawd"
   signal threadRequested(string envId, string threadId)
@@ -24,13 +25,22 @@ Item {
   readonly property var selectedAgent: agents[selection] || null
   readonly property var installedPets: service ? service.petFiles || [] : []
   readonly property var selectedPets: service ? service.selectedPets || [] : []
-  readonly property var petChoices: Pets.choices(installedPets)
+  readonly property var petProviders: ["", "codex", "claude"]
+  readonly property string petProvider: petProviders[petScope]
+  readonly property var providerPets: service ? service.providerPets || ({}) : ({})
+  readonly property var petChoices: {
+    var choices = Pets.choices(installedPets)
+    return petProvider ? [{ id: "auto", label: qsTr("Auto"), installed: true }].concat(
+      choices.filter(function(pet) { return pet.installed })) : choices
+  }
+  readonly property string providerChoice: Pets.providerChoice(petProvider, providerPets, installedPets)
   implicitHeight: Math.max(Style.space(86), content.implicitHeight)
 
   function changePet(choice) {
     if (!choice || !service) return
     petSelectionKey = choice.id
-    if (choice.installed) service.toggleAgentPet(choice.id)
+    if (petProvider) service.setProviderPet(petProvider, choice.id)
+    else if (choice.installed) service.toggleAgentPet(choice.id)
     else service.downloadPet(choice.id)
   }
 
@@ -68,6 +78,11 @@ Item {
     }
     if (managingPets) {
       if (key === Qt.Key_Escape) { managingPets = false; return true }
+      if ((key === Qt.Key_Left || key === Qt.Key_Right) && typeof service.setProviderPet === "function") {
+        var step = key === Qt.Key_Right ? 1 : -1
+        petScope = (petScope + step + petProviders.length) % petProviders.length
+        return true
+      }
       if (key === Qt.Key_Up || key === Qt.Key_Down) {
         petCursor = Math.max(0, Math.min(petChoices.length - 1, petCursor + (key === Qt.Key_Down ? 1 : -1)))
         petSelectionKey = petChoices[petCursor].id
@@ -117,15 +132,26 @@ Item {
       bordered: true
       onClicked: root.managingPets = !root.managingPets
     }
-    Text {
-      visible: root.managingPets
-      width: parent.width
-      text: qsTr("Choose which pets appear beside agents.")
-      textFormat: Text.PlainText
-      color: root.palette.muted
-      font.family: root.palette.uiFamily
-      font.pixelSize: Typo.bodySmall
-      wrapMode: Text.Wrap
+    Row {
+      visible: root.managingPets && root.service !== null && typeof root.service.setProviderPet === "function"
+      spacing: Style.space(6)
+      Repeater {
+        model: [qsTr("Rotation"), qsTr("Codex"), qsTr("Claude")]
+        delegate: Ui.Button {
+          required property string modelData
+          required property int index
+          text: modelData
+          foreground: root.palette.strong
+          accent: root.palette.focus
+          fontFamily: root.palette.uiFamily
+          fontSize: Typo.bodySmall
+          bordered: true
+          Accessible.checkable: true
+          Accessible.checked: index === root.petScope
+          opacity: index === root.petScope ? 1 : 0.72
+          onClicked: root.petScope = index
+        }
+      }
     }
     ScrollView {
       id: petScroll
@@ -145,7 +171,8 @@ Item {
             id: petOption
             required property var modelData
             required property int index
-            readonly property bool selectedPet: root.selectedPets.indexOf(modelData.id) >= 0
+            readonly property bool selectedPet: root.petProvider ? root.providerChoice === modelData.id
+              : root.selectedPets.indexOf(modelData.id) >= 0
             readonly property string installState: root.service ? root.service.petInstallState || "" : ""
             readonly property var atlas: root.installedPets.find(function(pet) { return pet.id === modelData.id })
             width: petList.width
@@ -245,7 +272,8 @@ Item {
               width: Style.space(36)
               height: Style.space(40)
               anchors.verticalCenter: parent.verticalCenter
-              readonly property url atlas: Pets.atlasFor(entry.modelData.key, root.selectedPets, root.installedPets)
+              readonly property url atlas: Pets.atlasFor(entry.modelData.key, root.selectedPets, root.installedPets,
+                entry.modelData.providerFamily, root.providerPets)
               readonly property string stateName: entry.modelData.state
               readonly property bool animate: root.active && !root.reduceMotion && !Style.reduceMotion
 

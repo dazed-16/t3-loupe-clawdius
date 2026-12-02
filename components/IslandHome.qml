@@ -69,6 +69,7 @@ Item {
       x: Style.space(root.wide ? 31 : 23)
       anchors.verticalCenter: parent.verticalCenter
       pal: root.palette
+      atlas: root.service && root.service.threadPet ? root.service.threadPet(root.current) : ""
       unit: Math.max(2, Math.round(Style.space(root.width < Style.space(460) ? 3 : 6)))
       mood: root.mood
       animationPack: root.animationPack
@@ -255,6 +256,7 @@ Item {
           IslandCrab {
             anchors.centerIn: parent
             pal: root.palette
+            atlas: root.service && root.service.threadPet ? root.service.threadPet(railItem.modelData) : ""
             unit: Math.max(1, Math.round(Style.space(2)))
             mood: Island.pose(railItem.modelData, null, root.now)
             animationPack: root.animationPack

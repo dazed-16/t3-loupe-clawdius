@@ -25,6 +25,8 @@ IdleLine 1.0 IdleLine.qml
 LucideIcon 1.0 LucideIcon.qml
 Meter 1.0 Meter.qml
 NoticeCard 1.0 NoticeCard.qml
+NoticePill 1.0 NoticePill.qml
+NoticePopup 1.0 NoticePopup.qml
 ProviderStrip 1.0 ProviderStrip.qml
 SectionCaption 1.0 SectionCaption.qml
 StateGlyph 1.0 StateGlyph.qml

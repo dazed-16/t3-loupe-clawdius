@@ -20,8 +20,13 @@ test("island attaches to the visible bar edge inside a tall bar window", () => {
   assert.equal(right.x + popupWidth, 1200 - barThickness);
 });
 
-test("the popup mask is present exactly while the window is visible", () => {
-  const surface = { id: "visible island geometry" };
-  assert.equal(placement.maskItem(true, surface), surface);
-  assert.equal(placement.maskItem(false, surface), null);
+test("the pill clears the visible bar by 9 px and stays centered in a tall window", () => {
+  const width = 1200, height = 900, thickness = 44;
+  const pillWidth = 400, pillHeight = 64, shadowMargin = 3;
+  const top = placement.noticeRect("top", width, height, pillWidth, pillHeight, thickness, shadowMargin);
+  assert.equal(top.x + pillWidth / 2, width / 2);
+  assert.equal(top.y + shadowMargin, thickness + 9);
+
+  const bottom = placement.noticeRect("bottom", width, height, pillWidth, pillHeight, thickness, shadowMargin);
+  assert.equal(height - thickness - (bottom.y + pillHeight - shadowMargin), 9);
 });

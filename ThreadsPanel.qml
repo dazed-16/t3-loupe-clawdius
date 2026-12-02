@@ -456,6 +456,7 @@ Item {
         height: implicitHeight
         visible: root.opened && !!notice
         notice: root.notice
+        service: root.service
         animationPack: root.animationPack
         colors: root.colors
         reduceMotion: root.reduceMotion

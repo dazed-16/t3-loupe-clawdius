@@ -236,6 +236,7 @@ test("transitions: silent until synchronized, then one notice per change", () =>
   assert.equal(n.length, 1);
   assert.equal(n[0].kind, "needs_input");
   assert.equal(n[0].pendingKind, "command");
+  assert.equal(n[0].provider, "codex");
   assert.match(n[0].title, /wants to run a command/);
   assert.deepEqual(d.diff(input, "Mac", true), [], "no repeat while unchanged");
 });
