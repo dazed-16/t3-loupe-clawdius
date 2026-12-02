@@ -17,6 +17,7 @@ Item {
   property string animationPack: "classic"
   property bool keyboardAvailable: true
   property bool showFooter: true
+  property bool showHeader: true
   property var notice: null
   readonly property bool noticeHovered: noticeCard.hovered
   readonly property alias keyCatcher: keys
@@ -457,6 +458,7 @@ Item {
 
       // Header (PanelHero-style): ring as the hero mark, title, one meta line; machines and actions right.
       Item {
+        visible: root.showHeader
         width: parent.width
         height: Math.max(headRing.height, headText.implicitHeight)
 
@@ -938,6 +940,7 @@ Item {
           id: cardComponent
           ThreadCard {
             row: cell.modelData
+            service: root.service
             colors: root.colors
             detail: root.service ? root.service.details[cell.modelData.key] || null : null
             now: root.now
@@ -1123,6 +1126,7 @@ Item {
       anchors.leftMargin: Style.space(18)
       anchors.right: parent.right
       sourceComponent: ThreadDetailPane {
+        service: root.service
         gutter: Math.max(0, root.gutter - Style.space(5))
         row: root.selectedRow
         detail: root.selectedRow && root.service ? root.service.details[root.selectedRow.key] || null : null

@@ -58,9 +58,12 @@ Item {
     id: hero
     width: parent.width - (root.wide ? root.sideWidth + root.gap : 0)
     height: parent.height
-    radius: Style.space(24)
-    color: root.palette.card
-    border.color: root.palette.hairline
+    radius: Style.space(18)
+    gradient: Gradient {
+      GradientStop { position: 0; color: root.palette.raised }
+      GradientStop { position: 1; color: root.palette.card }
+    }
+    border.color: root.palette.line
     border.width: 1
 
     Shape {
@@ -135,11 +138,11 @@ Item {
       Text {
         width: parent.width
         text: root.current ? [root.current.project, root.service?.environment(root.current.envId)?.label].filter(Boolean).join("  ·  ")
-          : qsTr("T3 Loupe")
+          : qsTr("T3 Code")
         textFormat: Text.PlainText
         elide: Text.ElideRight
         color: root.palette.muted
-        font.family: Style.font.family
+        font.family: root.palette.uiFamily
         font.pixelSize: Typo.bodySmall
       }
 
@@ -151,8 +154,8 @@ Item {
         maximumLineCount: 2
         elide: Text.ElideRight
         color: root.palette.strong
-        font.family: Style.font.family
-        font.pixelSize: Typo.title
+        font.family: root.palette.uiFamily
+        font.pixelSize: Typo.title + Style.space(3)
         font.bold: true
       }
 
@@ -228,7 +231,7 @@ Item {
           text: root.current ? qsTr("Open thread") : qsTr("View threads")
           textFormat: Text.PlainText
           color: root.palette.primaryInk
-          font.family: Style.font.family
+          font.family: root.palette.uiFamily
           font.pixelSize: Typo.bodySmall
           font.bold: true
         }

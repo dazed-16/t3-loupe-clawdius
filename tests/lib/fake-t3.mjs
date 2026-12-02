@@ -36,11 +36,13 @@ function* decodeFrames(state, chunk) {
 }
 
 export class FakeT3 {
-  constructor({ environmentId = "env-1", token = "tok", snapshot, descriptorStatus = 200, refuseSocket = false } = {}) {
+  constructor({ environmentId = "env-1", token = "tok", snapshot, descriptorStatus = 200, refuseSocket = false,
+    scopes = ["orchestration:read"] } = {}) {
     this.environmentId = environmentId;
     this.token = token;
     this.descriptorStatus = descriptorStatus; // e.g. 500: a squatter answering the descriptor with an error
     this.refuseSocket = refuseSocket;         // refuse /ws so the client falls back to HTTP polling
+    this.scopes = scopes;
     this.credentialed = [];                   // paths of every request that carried an Authorization header
     this.snapshot = snapshot ?? { schemaVersion: 2, snapshotSequence: 10, projects: [], threads: [], archivedThreads: [] };
     this.sockets = new Set();
@@ -72,7 +74,7 @@ export class FakeT3 {
     if (path === "/.well-known/t3/environment" && this.descriptorStatus !== 200) return json(this.descriptorStatus, { error: "unavailable" });
     if (path === "/.well-known/t3/environment") return json(200, { environmentId: this.environmentId, label: "fake", serverVersion: "test", orchestrationProtocolVersion: 2 });
     if (!this.authorized(req)) return json(401, { error: "unauthorized" });
-    if (path === "/api/auth/session") return json(200, { authenticated: true, scopes: ["orchestration:read"], expiresAt: new Date(Date.now() + 20 * 86400_000).toISOString() });
+    if (path === "/api/auth/session") return json(200, { authenticated: true, scopes: this.scopes, expiresAt: new Date(Date.now() + 20 * 86400_000).toISOString() });
     if (path === "/api/auth/websocket-ticket") return json(200, { ticket: "ticket-1", expiresAt: new Date(Date.now() + 300_000).toISOString() });
     if (path === "/api/orchestration/shell") return json(200, this.snapshot);
     json(404, {});

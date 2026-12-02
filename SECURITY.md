@@ -12,7 +12,7 @@ Only the latest version on `main` gets fixes. Omarchy installs plugins from the 
 
 ## What T3 Loupe does and doesn't do
 
-- **Read-only.** Sessions are narrowed to T3's `orchestration:read` scope. T3 Loupe can't send messages, approve, decline, interrupt or change anything.
+- **Read-only by default.** Pairing with `--allow-command-approvals` adds T3's `orchestration:operate` scope, which also covers operations such as sending messages. Loupe exposes one-time decisions for pending commands through its thread detail controls. Approval requires the matching command text in full and a live thread subscription.
 - **Credentials.** Sessions live in `~/.config/t3-loupe/connections.json`, which must be owner-only (`0600` in a `0700` directory); symlinks are refused. Tokens never reach the shell's QML or IPC. The one-time pairing credential is consumed and never stored.
 - **Network.** Plain HTTP only on loopback (a local T3 or an SSH forward); everything else must be HTTPS. Redirects are never followed, and responses are size-capped.
 - **Server identity.** Each paired server's environment ID is pinned. It is verified, without credentials, when connecting, before the session check, socket ticket and socket use the token, and again before every HTTP poll. A failed or mismatched check means the token isn't sent.
@@ -21,4 +21,4 @@ Only the latest version on `main` gets fixes. Omarchy installs plugins from the 
 - **Processes.** The shell runs one collector, `node daemon/main.ts`, as your user. Pairing runs T3's own CLI locally (`pair-local`), or a fixed script over an SSH connection you already have (`pair-ssh`), passed on stdin. Nothing runs as root, and no install hooks run. T3 Loupe itself writes nothing to `/tmp`; `wl-copy` may keep a private temporary copy of clipboard text while it serves it.
 - **Data kept.** Only display fields. Command output, diffs and message bodies are dropped on arrival.
 
-Note that in T3, `orchestration:read` can also read any file the T3 server's account can read. T3 Loupe only calls the descriptor, session, socket-ticket, shell and thread-stream endpoints.
+In T3, `orchestration:read` can also read any file the T3 server's account can read. For monitoring, Loupe uses the descriptor, session, socket-ticket, shell and thread-stream endpoints. With command approvals enabled, it also calls `orchestration.dispatchCommand` with a pending request ID and its decision.

@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+script=$(readlink -f -- "${BASH_SOURCE[0]}")
+source_dir="$(dirname -- "$script")/../widgets/clawd-music"
+plugins="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/plugins"
+target="$plugins/dazed-16.clawd-music"
+
+if [[ ! -f "$plugins/dazed-16.t3-loupe-clawdius/components/MusicTicker.qml" ]]; then
+  printf '%s\n' 'Install T3 Loupe with Clawdius before installing Clawd Music.' >&2
+  exit 1
+fi
+
+omarchy plugin validate "$source_dir"
+install -d -- "$target"
+install -m 644 -- "$source_dir/"{manifest.json,BarWidget.qml,AudioSpectrum.qml,cava.conf} "$target/"
+printf '%s\n' 'Installed Clawd Music.'

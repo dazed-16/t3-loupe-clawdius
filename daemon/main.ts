@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// t3-loupe — read-only T3 thread monitor for the Omarchy shell.
+// t3-loupe — T3 thread monitor for the Omarchy shell.
 //
 //   run                      stream NDJSON to stdout (the shell service runs this)
 //   status                   one-shot connection/count summary (no titles)
@@ -18,7 +18,8 @@ import { handleDesktopCommand } from "./desktop.ts";
 import { EnvironmentConnection, type EnvironmentView } from "./connection.ts";
 import type { Notice } from "./events.ts";
 import { checkEndpoint, getDescriptor, requestJson } from "./http.ts";
-import { exchange, extractCredential, issueCredential, READ_SCOPE } from "./pairing.ts";
+import { exchange, extractCredential, issueCredential, pairingScopes } from "./pairing.ts";
+import { fetchSpotifyArtwork, isSpotifyArtworkUrl } from "./spotify-art.ts";
 import { fitState, PROTOCOL, summarize } from "./state.ts";
 import { environmentBase, existingTunnel, usesTunnel } from "./tunnel.ts";
 import { Failure, failureCode, validId } from "./util.ts";
@@ -35,6 +36,7 @@ class Daemon {
   private emitTimer: ReturnType<typeof setTimeout> | undefined;
   private configMtime = 0;
   private configError = "";
+  private artworkRequest?: AbortController;
 
   start() {
     this.reload();
@@ -104,6 +106,22 @@ class Daemon {
       void handleDesktopCommand(cmd, undefined, undefined, (ok) => write({ type: "copied", ok }));
     } else if (cmd?.cmd === "detail" && typeof cmd.envId === "string" && validId(cmd.threadId)) {
       this.connections.get(cmd.envId)?.requestDetail(cmd.threadId);
+    } else if (cmd?.cmd === "commandApproval" && validId(cmd.envId) && validId(cmd.threadId) && validId(cmd.requestId)
+      && (cmd.decision === "accept" || cmd.decision === "decline")) {
+      const { envId, threadId, requestId, decision, reviewedCommand } = cmd;
+      const reply = (ok: boolean) => write({ type: "commandApproval", envId, threadId, requestId, ok });
+      const conn = this.connections.get(envId);
+      if (!conn) reply(false);
+      else void conn.respondToCommand(threadId, requestId, decision, reviewedCommand).then(() => reply(true), () => reply(false));
+    } else if (cmd?.cmd === "spotifyArtwork" && isSpotifyArtworkUrl(cmd.url)) {
+      this.artworkRequest?.abort();
+      const request = new AbortController();
+      this.artworkRequest = request;
+      const { url } = cmd;
+      const reply = (data: string) => {
+        if (!request.signal.aborted) write({ type: "spotifyArtwork", url, data });
+      };
+      void fetchSpotifyArtwork(url, request.signal).then(reply, () => reply(""));
     } else if (cmd?.cmd === "refresh") {
       for (const c of this.connections.values()) c.retryNow();
       this.emit();
@@ -179,9 +197,12 @@ async function doctor() {
     }))) continue;
     await check("session", async () => {
       const s = await requestJson(base, "/api/auth/session", { token: env.token });
-      const scopes = Array.isArray(s.scopes) ? s.scopes.join(" ") : "?";
-      if (scopes !== READ_SCOPE) throw new Failure("unexpected_scope", scopes);
-      return `${scopes} · expires ${relative(Date.parse(s.expiresAt))}`;
+      const scopes: unknown[] = s.permissions ?? s.scopes;
+      if (!Array.isArray(scopes) || ![false, true].some((approvals) => {
+        const expected = pairingScopes(approvals);
+        return scopes.length === expected.length && expected.every((scope) => scopes.includes(scope));
+      })) throw new Failure("unexpected_scope");
+      return `${scopes.join(" ")} · expires ${relative(Date.parse(s.expiresAt))}`;
     });
     await check("shell snapshot", async () => {
       const s = await requestJson(base, "/api/orchestration/shell", { token: env.token });
@@ -213,10 +234,13 @@ const USAGE = `t3-loupe: pair T3 machines with T3 Loupe and check them
   t3-loupe status                              connection summary (no thread titles)
   t3-loupe forget --id PREFIX                  drop a pairing from this machine
 
-Each pairing command also takes --label NAME.`;
+Each pairing command also takes --label NAME and --allow-command-approvals.
+Command approvals require T3's orchestration:operate permission.`;
 
 async function main() {
   const command = process.argv[2] ?? "run";
+  const approvals = process.argv.includes("--allow-command-approvals");
+  const scope = pairingScopes(approvals).join(" ");
   switch (command) {
     case "run":
       new Daemon().start();
@@ -239,23 +263,23 @@ async function main() {
       const url = arg("url");
       if (!url) throw new Failure("usage", "pair --url URL [--label NAME]");
       const credential = extractCredential(await hiddenPrompt("T3 pairing link or token (hidden): "));
-      const env = await exchange(url, credential, arg("label") ?? "");
-      console.log(JSON.stringify({ paired: true, label: env.label, environmentId: env.environmentId, scope: READ_SCOPE }));
+      const env = await exchange(url, credential, arg("label") ?? "", undefined, approvals);
+      console.log(JSON.stringify({ paired: true, label: env.label, environmentId: env.environmentId, scope }));
       return;
     }
     case "pair-local": {
       const url = arg("url") ?? "http://127.0.0.1:3773";
       const port = Number(new URL(url).port || 80);
-      const env = await exchange(url, await issueCredential(url, undefined, port), arg("label") ?? "");
-      console.log(JSON.stringify({ paired: true, label: env.label, environmentId: env.environmentId, scope: READ_SCOPE }));
+      const env = await exchange(url, await issueCredential(url, undefined, port, approvals), arg("label") ?? "", undefined, approvals);
+      console.log(JSON.stringify({ paired: true, label: env.label, environmentId: env.environmentId, scope }));
       return;
     }
     case "pair-ssh": {
       const host = arg("ssh-host");
       const url = arg("url") ?? (host ? existingTunnel(host) : undefined);
       if (!host || !url) throw new Failure("usage", "pair-ssh --ssh-host HOST [--url URL] [--label NAME]");
-      const env = await exchange(url, await issueCredential(url, host, Number(arg("server-port") ?? 3773)), arg("label") ?? host, host);
-      console.log(JSON.stringify({ paired: true, label: env.label, environmentId: env.environmentId, scope: READ_SCOPE }));
+      const env = await exchange(url, await issueCredential(url, host, Number(arg("server-port") ?? 3773), approvals), arg("label") ?? host, host, approvals);
+      console.log(JSON.stringify({ paired: true, label: env.label, environmentId: env.environmentId, scope }));
       return;
     }
     case "forget": {

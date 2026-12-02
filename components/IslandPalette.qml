@@ -61,4 +61,15 @@ QtObject {
   readonly property color primary: light ? fg : mix(fg, "#ffffff", 0.6)
   readonly property color primaryInk: bg
   readonly property color secondary: alpha(fg, 0.10)
+
+  readonly property string uiFamily: Qt.application.font.family
+  readonly property color surfaceTop: mix(island, fg, light ? 0.025 : 0.075)
+  readonly property color surfaceBottom: mix(island, light ? fg : "#000000", 0.045)
+  readonly property color glassTop: mix(surfaceTop, fg, light ? 0.045 : 0.10)
+  readonly property color glassBottom: mix(surfaceTop, fg, light ? 0.09 : 0.02)
+  readonly property color rim: alpha(fg, light ? 0.21 : 0.22)
+  readonly property color shine: alpha(light ? "#ffffff" : fg, light ? 0.65 : 0.16)
+  readonly property color inset: mix(surfaceBottom, fg, light ? 0.07 : 0.035)
+  readonly property color selected: mix(raised, fg, light ? 0.10 : 0.15)
+  readonly property color focus: light ? mix(fg, "#000000", 0.18) : strong
 }

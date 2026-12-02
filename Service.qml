@@ -1,9 +1,11 @@
 import QtQuick
+import Qt.labs.folderlistmodel
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 import qs.Commons
 import "components"
+import "lib/Pets.js" as Pets
 
 // Shared service: owns the t3-loupe process, the theme palette and notifications.
 // Bar widgets (one per monitor, in any bar or the Notch Strip) read from here.
@@ -11,7 +13,7 @@ Item {
   id: root
 
   readonly property string pluginDir: decodeURIComponent(Qt.resolvedUrl(".").toString().replace(/^file:\/\//, "")).replace(/\/$/, "")
-  readonly property string configDir: Quickshell.env("HOME") + "/.config/t3-loupe"
+  readonly property string configDir: Quickshell.env("T3_LOUPE_CONFIG_DIR") || Quickshell.env("HOME") + "/.config/t3-loupe"
 
   // Latest daemon state (protocol v1).
   property var environments: []
@@ -37,6 +39,21 @@ Item {
   onRowsChanged: now = Date.now()
 
   property var settings: ({})
+  property var approvals: ({})
+  property string artworkKey: ""
+  property string artworkData: ""
+  property double artworkRequestedAt: 0
+  property string petInstallState: ""
+  property bool scanPets: true
+  readonly property var petFiles: {
+    var files = []
+    for (var i = 0; i < Math.min(petFolder.count, 24); i++) {
+      var id = petFolder.get(i, "fileBaseName")
+      if (Pets.validId(id)) files.push({ id: id, url: petFolder.get(i, "fileUrl") })
+    }
+    return files
+  }
+  readonly property var selectedPets: Pets.selected(settings.agentPets, petFiles)
   // Panel text size: a pixel bump over the shell's type scale, saved as settings.json "textSize".
   // The footer control and +/- step through four presets; the default is the smallest.
   readonly property var textSizes: [0, 2, 4, 6]
@@ -54,10 +71,26 @@ Item {
 
   function setTextSize(value) {
     pendingTextSize = value
+    setSetting("textSize", value)
+  }
+  function setSetting(key, value) {
     var next = {}
     for (var k in settings) next[k] = settings[k]
-    next.textSize = value
+    next[key] = value
     settingsFile.setText(JSON.stringify(next, null, 2) + "\n")
+    settings = next
+  }
+  function toggleAgentPet(id) {
+    var next = selectedPets.slice()
+    var index = next.indexOf(id)
+    if (index === -1) next.push(id)
+    else next.splice(index, 1)
+    setSetting("agentPets", next)
+  }
+  function downloadPet(id) {
+    if (id !== "merle-border-collie" || petInstaller.running) return
+    petInstallState = "loading"
+    petInstaller.running = true
   }
   function stepTextSize(delta) {
     var step = textSizeStep
@@ -112,6 +145,12 @@ Item {
       notifier.notice(msg)
     } else if (msg.type === "copied") {
       copied(msg.ok === true)
+    } else if (msg.type === "commandApproval") {
+      var key = approvalKey(msg.envId, msg.threadId, msg.requestId)
+      if (approvals[key] && approvals[key].state === "sending")
+        putApproval(key, msg.ok === true ? "sent" : "error")
+    } else if (msg.type === "spotifyArtwork" && msg.url === artworkKey) {
+      artworkData = typeof msg.data === "string" ? msg.data : ""
     } else if (msg.type === "detail") {
       var next = {}
       for (var k in details) next[k] = details[k]
@@ -121,11 +160,45 @@ Item {
   }
 
   function send(obj) {
-    if (daemon.running) daemon.write(JSON.stringify(obj) + "\n")
+    if (!daemon.running) return false
+    daemon.write(JSON.stringify(obj) + "\n")
+    return true
   }
 
   function requestDetail(envId, threadId) { send({ cmd: "detail", envId: envId, threadId: threadId }) }
   function refresh() { send({ cmd: "refresh" }) }
+
+  function approvalKey(envId, threadId, requestId) { return JSON.stringify([envId, threadId, requestId]) }
+  function putApproval(key, state) {
+    var next = {}
+    var keys = Object.keys(approvals).filter(function(k) { return k !== key })
+    for (var k of keys.slice(-31)) next[k] = approvals[k]
+    next[key] = { state: state, at: Date.now() }
+    approvals = next
+  }
+  function approvalState(row, requestId) {
+    var result = approvals[approvalKey(row.envId, row.id, requestId)]
+    if (!result) return ""
+    if (result.state === "sending" && now - result.at > 18000) return "error"
+    if (result.state === "sent" && now - result.at > 20000) return "error"
+    return result.state
+  }
+  function respondToCommand(row, requestId, decision, reviewedCommand) {
+    var state = approvalState(row, requestId)
+    if (state === "sending" || state === "sent") return
+    var sent = send({ cmd: "commandApproval", envId: row.envId, threadId: row.id,
+      requestId: requestId, decision: decision, reviewedCommand: reviewedCommand })
+    putApproval(approvalKey(row.envId, row.id, requestId), sent ? "sending" : "error")
+  }
+  function requestArtwork(url) {
+    if (!url || !/^https:\/\/i\.scdn\.co\/image\/[a-f0-9]{32,64}$/i.test(url)) return
+    if (url === artworkKey && (artworkData || Date.now() - artworkRequestedAt < 10000)) return
+    if (send({ cmd: "spotifyArtwork", url: url })) {
+      artworkKey = url
+      artworkRequestedAt = Date.now()
+      artworkData = ""
+    }
+  }
 
   function rowByKey(key) {
     for (var i = 0; i < rows.length; i++) if (rows[i].key === key) return rows[i]
@@ -148,7 +221,10 @@ Item {
   }
 
   function widgetOnFocusedMonitor() {
-    var monitor = Hyprland.focusedMonitor ? String(Hyprland.focusedMonitor.name) : ""
+    return widgetOnMonitor(Hyprland.focusedMonitor ? String(Hyprland.focusedMonitor.name) : "")
+  }
+
+  function widgetOnMonitor(monitor) {
     var target = null
     for (var i = 0; i < widgets.length; i++) {
       var w = widgets[i]
@@ -159,13 +235,18 @@ Item {
     return target
   }
 
-  readonly property var nodeCommand: {
-    var node = settings && typeof settings.node === "string" && settings.node ? settings.node : "node"
-    // "demo": true streams the synthetic feed; "demo": "offline" the same machines with expired pairings.
-    var demo = settings ? settings.demo : undefined
-    var mode = demo === true ? ["demo"] : demo === "offline" ? ["demo", "offline"] : ["run"]
-    return [node, "--disable-warning=ExperimentalWarning", root.pluginDir + "/daemon/main.ts"].concat(mode)
+  function openKeyboardView(view, monitor) {
+    if (["home", "attention", "threads", "agents", "music", "usage"].indexOf(view) < 0) return "unknown view"
+    var target = monitor ? widgetOnMonitor(monitor) : widgetOnFocusedMonitor()
+    if (!target) return "no widget"
+    target.openKeyboardView(view)
+    return "ok"
   }
+
+  readonly property string nodeBinary: typeof settings.node === "string" && settings.node ? settings.node : "node"
+  readonly property string feedMode: settings.demo === true ? "demo" : settings.demo === "offline" ? "offline" : "run"
+  readonly property var nodeCommand: [nodeBinary, "--disable-warning=ExperimentalWarning", pluginDir + "/daemon/main.ts"]
+    .concat(feedMode === "offline" ? ["demo", "offline"] : [feedMode])
   // Settings can switch node binary or demo mode: restart the collector with the new command.
   onNodeCommandChanged: if (daemon.running) { root.details = ({}); daemon.running = false; restart.interval = 300; restart.restart() }
 
@@ -187,6 +268,25 @@ Item {
 
   Timer { id: restart; interval: 2500; onTriggered: daemon.running = true }
 
+  FolderListModel {
+    id: petFolder
+    folder: root.scanPets ? Util.fileUrl(root.configDir + "/pets") : ""
+    nameFilters: ["*.png"]
+    showDirs: false
+  }
+
+  Process {
+    id: petInstaller
+    command: [root.pluginDir + "/bin/install-pet", "merle-border-collie"]
+    onExited: function(code) {
+      root.petInstallState = code === 0 ? "ready" : "error"
+      if (code === 0) {
+        root.scanPets = false
+        Qt.callLater(function() { root.scanPets = true })
+      }
+    }
+  }
+
   FileView {
     id: settingsFile
     path: root.configDir + "/settings.json"
@@ -204,7 +304,9 @@ Item {
     target: "dazed-16.t3-loupe-clawdius"
     function status(): string {
       return JSON.stringify({ health: root.health, known: root.known, counts: root.counts,
-        environments: root.environments.map(function(e) { return { label: e.label, state: e.state, providers: e.providers.length } }),
+        environments: root.environments.map(function(e) {
+          return { label: e.label, state: e.state, providers: e.providers.length, commandApprovals: e.canApproveCommands === true }
+        }),
         lastError: root.lastError })
     }
     function barStatus(): string {
@@ -218,12 +320,9 @@ Item {
       return "ok"
     }
     function keyboard(view: string): string {
-      if (["home", "attention", "threads", "agents", "music", "usage"].indexOf(view) < 0) return "unknown view"
-      var target = root.widgetOnFocusedMonitor()
-      if (!target) return "no widget"
-      target.openKeyboardView(view)
-      return "ok"
+      return root.openKeyboardView(view, "")
     }
+    function keyboardOnScreen(view: string, monitor: string): string { return root.openKeyboardView(view, monitor) }
     function launchT3(): string {
       var target = root.widgetOnFocusedMonitor()
       if (!target) return "no widget"
@@ -240,6 +339,12 @@ Item {
     }
     function open(): string { return root.openOnFocusedMonitor("") ? "ok" : "no widget" }
     function focus(key: string): string { return root.openOnFocusedMonitor(key) ? "ok" : "no widget" }
+    function reviewApproval(key: string): string {
+      var target = root.widgetOnFocusedMonitor()
+      if (!target) return "no widget"
+      target.reviewApproval(key)
+      return "ok"
+    }
     function testNotification(): string { notifier.test(); return "ok" }
   }
 }

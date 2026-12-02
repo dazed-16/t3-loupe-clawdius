@@ -11,6 +11,9 @@ const SHOW_SUBAGENTS = 12;
 const SHOW_PENDING = 3;
 // Records kept per kind. Real threads hold a handful; this bounds what a misbehaving server can add.
 const KEEP_RECORDS = 64;
+const COMMAND_DISPLAY_LIMIT = 1200;
+const commandDecisions = ["accept", "decline"] as const;
+export type CommandDecision = typeof commandDecisions[number];
 
 const idOf = (value: unknown): string => (validId(value) ? value : "");
 
@@ -19,6 +22,7 @@ export interface PendingDetail {
   kind: string;
   since: number | null;
   prompt: string;
+  commandDecisions?: CommandDecision[];
   appName: string;
   options: string[];
   questions: { header: string; question: string; options: string[] }[];
@@ -72,7 +76,7 @@ export class ThreadWatch {
     if (!isObject(item)) return false;
     if (item.kind === "synchronized") {
       this.synchronized = true;
-      return false;
+      return true;
     }
     if (item.kind === "snapshot" && isObject(item.projection)) {
       this.reset(item.projection);
@@ -144,6 +148,8 @@ export class ThreadWatch {
       id: raw.id, type: raw.type, status: raw.status, title: raw.title, toolSurface: raw.toolSurface,
       toolName: typeof raw.toolName === "string" ? raw.toolName.slice(0, 120) : undefined,
       input: typeof raw.input === "string" ? raw.input.slice(0, 2000) : undefined,
+      nativeToolId: validId(raw.nativeItemRef?.nativeId) ? raw.nativeItemRef.nativeId : "",
+      nativeDriver: clean(raw.nativeItemRef?.driver, 40),
       fileName: raw.fileName, pattern: raw.pattern, patterns: raw.patterns, outcome: raw.outcome,
       source: isObject(raw.source) ? { kind: raw.source.kind } : undefined, summary: raw.summary,
       failure: isObject(raw.failure) ? { message: raw.failure.message } : undefined,
@@ -198,7 +204,20 @@ export class ThreadWatch {
       const approval = items.find((i) => i.requestId === r.id && i.type === "approval_request");
       const question = items.find((i) => i.requestId === r.id && i.type === "user_input_request");
       let prompt = cleanBlock(approval?.prompt, 1200);
-      if (!prompt && (r.kind === "command" || approval?.requestKind === "command")) {
+      let decisions: CommandDecision[] = [];
+      if (r.kind === "command" && approval?.requestKind === "command" && r.responseCapability?.type === "live") {
+        // Codex's approval prompt may contain a reason in place of the command.
+        // Match the provider's command item before offering a one-time approval.
+        const tool = items.find((i) => i.type === "command_execution" && i.providerTurnId === approval.providerTurnId
+          && i.nativeDriver === approval.nativeDriver && i.nativeToolId && i.nativeToolId === approval.nativeToolId);
+        const command = tool?.input;
+        const complete = typeof command === "string" && command.trim() && command.length <= COMMAND_DISPLAY_LIMIT
+          && !/[\x00-\x08\x0b-\x1f\x7f-\x9f\u061c\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/.test(command);
+        if (complete) prompt = command;
+        decisions = commandDecisions.filter((decision) => (decision === "decline" || Boolean(complete))
+          && (!Array.isArray(approval.options) || approval.options.some((option: any) => option?.decision === decision)));
+      }
+      if (!prompt && !decisions.length && (r.kind === "command" || approval?.requestKind === "command")) {
         // Providers often put the command on the running command item instead of the approval.
         const command = [...items].reverse().find((i) => i.type === "command_execution" && i.status !== "completed");
         prompt = cleanBlock(command?.input ?? command?.title, 1200);
@@ -212,6 +231,7 @@ export class ThreadWatch {
         kind: clean(r.kind, 24),
         since: ms(r.createdAt),
         prompt,
+        ...(decisions.length ? { commandDecisions: decisions } : {}),
         appName: clean(approval?.appName, 60),
         options: (Array.isArray(approval?.options) ? approval.options : []).map((o: any) => clean(o?.label, 40)).filter(Boolean).slice(0, 6),
         questions: (Array.isArray(question?.questions) ? question.questions : []).slice(0, 4).map((q: any) => ({

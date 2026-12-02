@@ -1,7 +1,9 @@
 import QtQuick
 import QtQuick.Controls
 import qs.Commons
+import qs.Ui as Ui
 import "../lib/IslandModel.js" as Island
+import "../lib/Pets.js" as Pets
 
 // A compact view of active subagents from the shell rows already in memory.
 Item {
@@ -13,11 +15,29 @@ Item {
   property bool reduceMotion: false
   property int selection: 0
   property string selectionKey: ""
+  property bool managingPets: false
+  property int petCursor: 0
+  property string petSelectionKey: "clawd"
   signal threadRequested(string envId, string threadId)
 
   readonly property var agents: service ? Island.agents(service.rows || [], service.environments || [], service.details || ({})) : []
   readonly property var selectedAgent: agents[selection] || null
-  implicitHeight: Math.min(Style.space(390), Math.max(Style.space(86), content.implicitHeight))
+  readonly property var installedPets: service ? service.petFiles || [] : []
+  readonly property var selectedPets: service ? service.selectedPets || [] : []
+  readonly property var petChoices: Pets.choices(installedPets)
+  implicitHeight: Math.max(Style.space(86), content.implicitHeight)
+
+  function changePet(choice) {
+    if (!choice || !service) return
+    petSelectionKey = choice.id
+    if (choice.installed) service.toggleAgentPet(choice.id)
+    else service.downloadPet(choice.id)
+  }
+
+  onPetChoicesChanged: {
+    var index = petChoices.findIndex(function(pet) { return pet.id === petSelectionKey })
+    petCursor = index >= 0 ? index : 0
+  }
   onAgentsChanged: {
     var existing = agents.findIndex(function(agent) { return agent.key === selectionKey })
     selection = existing >= 0 ? existing : Math.max(0, Math.min(selection, agents.length - 1))
@@ -42,6 +62,28 @@ Item {
   }
 
   function handleKey(key) {
+    if (key === Qt.Key_P && service && typeof service.toggleAgentPet === "function") {
+      managingPets = !managingPets
+      return true
+    }
+    if (managingPets) {
+      if (key === Qt.Key_Escape) { managingPets = false; return true }
+      if (key === Qt.Key_Up || key === Qt.Key_Down) {
+        petCursor = Math.max(0, Math.min(petChoices.length - 1, petCursor + (key === Qt.Key_Down ? 1 : -1)))
+        petSelectionKey = petChoices[petCursor].id
+        var item = petEntries.itemAt(petCursor)
+        var flick = petScroll.contentItem
+        if (item && item.y < flick.contentY) flick.contentY = item.y
+        if (item && item.y + item.height > flick.contentY + petScroll.height)
+          flick.contentY = item.y + item.height - petScroll.height
+        return true
+      }
+      if (key === Qt.Key_Return || key === Qt.Key_Enter) {
+        changePet(petChoices[petCursor])
+        return true
+      }
+      return false
+    }
     if (!agents.length) return false
     if (key === Qt.Key_Up) { select(Math.max(0, selection - 1)); ensureVisible(); return true }
     if (key === Qt.Key_Down) { select(Math.min(agents.length - 1, selection + 1)); ensureVisible(); return true }
@@ -65,28 +107,117 @@ Item {
     id: content
     width: parent.width
     spacing: Style.space(10)
-    Text {
-      text: qsTr("Agents")
-      textFormat: Text.PlainText
-      color: root.palette.strong
-      font.family: Style.font.family
-      font.pixelSize: Typo.title
-      font.bold: true
+    Ui.Button {
+      visible: root.service !== null && typeof root.service.toggleAgentPet === "function"
+      text: root.managingPets ? qsTr("Back to agents") : qsTr("Pets")
+      foreground: root.palette.strong
+      accent: root.palette.focus
+      fontFamily: root.palette.uiFamily
+      fontSize: Typo.bodySmall
+      bordered: true
+      onClicked: root.managingPets = !root.managingPets
     }
     Text {
-      visible: root.agents.length === 0
+      visible: root.managingPets
+      width: parent.width
+      text: qsTr("Choose which pets appear beside agents.")
+      textFormat: Text.PlainText
+      color: root.palette.muted
+      font.family: root.palette.uiFamily
+      font.pixelSize: Typo.bodySmall
+      wrapMode: Text.Wrap
+    }
+    ScrollView {
+      id: petScroll
+      visible: root.managingPets
+      width: parent.width
+      height: visible ? Math.min(Style.space(280), petList.implicitHeight) : 0
+      clip: true
+      ScrollBar.vertical.policy: ScrollBar.AsNeeded
+      Column {
+        id: petList
+        width: petScroll.availableWidth
+        spacing: Style.space(5)
+        Repeater {
+          id: petEntries
+          model: root.managingPets ? root.petChoices : []
+          delegate: Ui.Button {
+            id: petOption
+            required property var modelData
+            required property int index
+            readonly property bool selectedPet: root.selectedPets.indexOf(modelData.id) >= 0
+            readonly property string installState: root.service ? root.service.petInstallState || "" : ""
+            readonly property var atlas: root.installedPets.find(function(pet) { return pet.id === modelData.id })
+            width: petList.width
+            height: Math.max(implicitHeight, Style.space(38))
+            text: modelData.installed ? (selectedPet ? "✓  " : "") + modelData.label
+              : installState === "loading" ? qsTr("Downloading %1…").arg(modelData.label)
+              : qsTr("Download %1").arg(modelData.label)
+            foreground: root.palette.strong
+            accent: root.palette.focus
+            fontFamily: root.palette.uiFamily
+            fontSize: Typo.body
+            bordered: true
+            enabled: modelData.installed || installState !== "loading"
+            opacity: enabled ? 1 : 0.65
+            onClicked: {
+              root.petCursor = petOption.index
+              root.changePet(petOption.modelData)
+            }
+            Image {
+              anchors.left: parent.left
+              anchors.leftMargin: Style.space(10)
+              anchors.verticalCenter: parent.verticalCenter
+              width: Style.space(28)
+              height: Style.space(30)
+              source: petOption.atlas ? petOption.atlas.url : ""
+              sourceClipRect: Qt.rect(0, 0, 64, 70)
+              fillMode: Image.PreserveAspectFit
+              smooth: false
+            }
+            Clawd {
+              visible: petOption.modelData.id === "clawd"
+              anchors.left: parent.left
+              anchors.leftMargin: Style.space(10)
+              anchors.verticalCenter: parent.verticalCenter
+              unit: Style.space(1.5)
+              animate: false
+              color: root.palette.crab
+            }
+            Rectangle {
+              anchors.fill: parent
+              radius: Style.space(6)
+              visible: petOption.index === root.petCursor
+              color: "transparent"
+              border.color: root.palette.focus
+            }
+          }
+        }
+      }
+    }
+    Text {
+      visible: root.managingPets && root.service !== null && root.service.petInstallState === "error"
+      width: parent.width
+      text: qsTr("Download failed. Try again.")
+      textFormat: Text.PlainText
+      color: root.palette.strong
+      font.family: root.palette.uiFamily
+      font.pixelSize: Typo.bodySmall
+    }
+    Text {
+      visible: !root.managingPets && root.agents.length === 0
       width: parent.width
       text: root.service && root.service.known ? qsTr("No active agents") : qsTr("Waiting for active sessions")
       textFormat: Text.PlainText
       color: root.palette.muted
-      font.family: Style.font.family
+      font.family: root.palette.uiFamily
       font.pixelSize: Typo.body
     }
     ScrollView {
       id: scroll
-      visible: root.agents.length > 0
+      visible: !root.managingPets && root.agents.length > 0
       width: parent.width
-      height: Math.min(Style.space(350), list.implicitHeight)
+      height: Math.min(Style.space(325), list.implicitHeight)
       clip: true
       ScrollBar.vertical.policy: ScrollBar.AsNeeded
       Column {
@@ -104,21 +235,51 @@ Item {
             height: Style.space(62)
             Rectangle {
               anchors.fill: parent
-              radius: Style.space(10)
-              color: root.palette.alpha(root.palette.fg, entry.index === root.selection ? 0.10 : 0.035)
-              border.width: entry.index === root.selection ? 2 : 0
-              border.color: root.palette.needsYou
+              radius: Style.space(14)
+              color: entry.index === root.selection ? root.palette.selected : root.palette.card
+              border.width: entry.index === root.selection ? 2 : 1
+              border.color: entry.index === root.selection ? root.palette.focus : root.palette.hairline
             }
-            Clawd {
-              x: Style.space(10)
+            Item {
+              x: Style.space(8)
+              width: Style.space(36)
+              height: Style.space(40)
               anchors.verticalCenter: parent.verticalCenter
-              unit: Style.space(2)
-              allowWide: false
-                mood: entry.modelData.state === "input" || entry.modelData.state === "plan" ? "waiting"
-                  : entry.modelData.state === "queued" || entry.modelData.state === "waiting" || entry.modelData.state === "background" ? "thinking" : "typing"
-              animationPack: root.animationPack
-              animate: root.active && !root.reduceMotion
-              color: root.palette.crab
+              readonly property url atlas: Pets.atlasFor(entry.modelData.key, root.selectedPets, root.installedPets)
+              readonly property string stateName: entry.modelData.state
+              readonly property bool animate: root.active && !root.reduceMotion && !Style.reduceMotion
+
+              Loader {
+                id: pet
+                anchors.fill: parent
+                active: parent.atlas.toString() !== ""
+                property url atlas: parent.atlas
+                property bool animate: parent.animate
+                property string stateName: parent.stateName
+                sourceComponent: AnimatedSprite {
+                  source: pet.atlas
+                  frameWidth: 64
+                  frameHeight: 70
+                  frameCount: 6
+                  frameY: pet.stateName === "plan" ? 140 : pet.stateName === "working" ? 70 : 0
+                  frameDuration: 140
+                  interpolate: false
+                  smooth: false
+                  paused: !pet.animate
+                }
+              }
+
+              Clawd {
+                anchors.centerIn: parent
+                visible: !pet.active
+                unit: Style.space(2)
+                allowWide: false
+                mood: parent.stateName === "input" || parent.stateName === "plan" ? "waiting"
+                  : parent.stateName === "queued" || parent.stateName === "waiting" || parent.stateName === "background" ? "thinking" : "typing"
+                animationPack: root.animationPack
+                animate: visible && parent.animate
+                color: root.palette.crab
+              }
             }
             Column {
               anchors.left: parent.left
@@ -132,7 +293,7 @@ Item {
                 text: entry.modelData.title
                 textFormat: Text.PlainText
                 color: root.palette.strong
-                font.family: Style.font.family
+                font.family: root.palette.uiFamily
                 font.pixelSize: Typo.body
                 font.bold: true
                 elide: Text.ElideRight
@@ -142,7 +303,7 @@ Item {
                 text: [entry.modelData.role === "session" ? qsTr("Session") : qsTr("Subagent"), entry.modelData.provider, entry.modelData.model, entry.modelData.tool, entry.modelData.stateLabel].filter(Boolean).join(" · ")
                 textFormat: Text.PlainText
                 color: root.palette.muted
-                font.family: Style.font.family
+                font.family: root.palette.uiFamily
                 font.pixelSize: Typo.caption
                 elide: Text.ElideRight
               }

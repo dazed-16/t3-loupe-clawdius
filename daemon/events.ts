@@ -12,6 +12,7 @@ export interface Notice {
   title: string;
   body: string;
   at: number;
+  pendingKind?: string;
 }
 
 export const NOTICE_KINDS = {
@@ -99,7 +100,7 @@ export class TransitionDetector {
     const child = b.parentId !== "";
 
     if (b.state === "input" && (a.state !== "input" || a.pendingSince !== b.pendingSince)) {
-      out.push(make("needs_input", `${b.title} ${pendingLabel(b.pendingKind)}`, where));
+      out.push({ ...make("needs_input", `${b.title} ${pendingLabel(b.pendingKind)}`, where), pendingKind: b.pendingKind });
     }
     if (b.state === "plan" && a.state !== "plan") out.push(make("plan_ready", `Plan ready: ${b.title}`, where));
     if (b.state === "failed" && a.state !== "failed") {

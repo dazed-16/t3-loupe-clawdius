@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Live, read-only T3 Code thread monitor for the Omarchy shell",
+  "description": "Live T3 Code thread monitor for the Omarchy shell",
   "license": "MIT",
   "engines": {
     "node": ">=22.18"

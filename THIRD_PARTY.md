@@ -104,3 +104,7 @@ and [upstream notice](https://github.com/khiqwq/clawd-400/blob/a06aef40b8e15a104
 
 The GIFs are downloaded from their original projects and follow those projects’ artwork terms. Loupe displays a fitted viewport around each GIF’s visible artwork.
 Neither project's terms grant rights to Anthropic's mascot or marks.
+
+The Music panel includes four unmodified Clawd 400 loops under the same CC BY 4.0 attribution. The scenes are [041 DJ at the decks](https://khiqwq.github.io/clawd-400/g/041-dj_deck.html), [042 Showing off a vinyl](https://khiqwq.github.io/clawd-400/g/042-dj_vinyl.html), [014 Electric guitar](https://khiqwq.github.io/clawd-400/g/014-guitar_rock.html), and [157 Drum kit](https://khiqwq.github.io/clawd-400/g/157-life_drums.html). The optional Spotify bar item also uses DJ at the decks.
+
+The optional Merle Border Collie download comes from [Dipper30’s pet collection](https://github.com/Dipper30/codex-pets/tree/27eed02c0ae28ddc2efa3b9ff9794f4ab03ae086/merle-border-collie). The installer verifies the download against its pinned checksum and extracts three rows for agent activity.

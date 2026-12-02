@@ -12,6 +12,7 @@ Item {
 
   property var row: null
   property var detail: null
+  property var service: null
   property var colors: ({})
   property double now: Date.now()
   property bool reduceMotion: false
@@ -255,6 +256,7 @@ Item {
       // What to act on comes first: the callout and any pending request, right under the title.
       DetailView {
         id: leadView
+        service: root.service
         visible: hasLead
         width: parent.width
         spacing: column.spacing

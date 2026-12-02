@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "id": "dazed-16.clawd-music",
+  "name": "Clawd Music",
+  "version": "1.0.0",
+  "author": "dazed-16",
+  "license": "MIT",
+  "description": "DJ Clawd and Spotify now playing in a movable bar widget.",
+  "kinds": ["bar-widget", "service"],
+  "entryPoints": { "barWidget": "BarWidget.qml", "service": "AudioSpectrum.qml" },
+  "barWidget": {
+    "displayName": "Clawd Music",
+    "description": "Drag an edge to resize, scroll for Spotify volume, or right-click to collapse.",
+    "category": "Media",
+    "defaultSection": "centerEnd",
+    "allowMultiple": false,
+    "defaults": {
+      "mode": "always",
+      "collapsed": false,
+      "labelWidth": 240
+    },
+    "schema": [
+      {
+        "key": "mode",
+        "type": "enum",
+        "label": "Show Clawd Music",
+        "options": ["always", "playing"],
+        "defaultValue": "always"
+      },
+      {
+        "key": "collapsed",
+        "type": "boolean",
+        "label": "Show only DJ Clawd",
+        "defaultValue": false
+      },
+      {
+        "key": "labelWidth",
+        "type": "integer",
+        "label": "Track label width",
+        "min": 120,
+        "max": 360,
+        "step": 24,
+        "defaultValue": 240
+      }
+    ]
+  }
+}

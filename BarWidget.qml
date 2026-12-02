@@ -1,11 +1,13 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.Mpris
 import qs.Commons
 import qs.Commons as Omarchy
 import qs.Ui
 import "components"
 import "lib/IslandModel.js" as Island
+import "lib/Music.js" as Music
 import "lib/Palette.js" as Palette
 import "lib/Store.js" as Store
 
@@ -27,7 +29,14 @@ Panel {
   // Widget settings (omarchy bar set dazed-16.t3-loupe-clawdius <key> <value>)
   readonly property string display: String(setting("display", "crab"))  // label | ring | ring-count | crab
   readonly property bool crabDisplay: display === "crab"
+  readonly property bool commandApprovalPending: !!service && Island.commandApprovalRows(service.rows).length > 0
   readonly property string animationPack: String(setting("animationPack", "classic"))
+  readonly property string barCompanions: String(setting("barCompanions", "off"))
+  readonly property var spotify: barCompanions !== "off" && Mpris.players ? Music.selectSpotify(Mpris.players.values) : null
+  readonly property bool spotifyPlaying: !!(spotify && spotify.isPlaying)
+  readonly property string spotifyTitle: spotify ? Music.metadata(spotify.trackTitle, 120) : ""
+  readonly property string spotifyArtist: spotify ? Music.metadata(spotify.trackArtist, 100) : ""
+  readonly property bool showMusicTicker: spotifyTitle !== "" && (barCompanions === "always" || (barCompanions === "playing" && spotifyPlaying))
   readonly property bool vertical: bar ? bar.vertical : false
   readonly property string launcherPath: (service ? service.pluginDir
     : decodeURIComponent(Qt.resolvedUrl(".").toString().replace(/^(file|qs):\/\//, "")).replace(/\/$/, "")) + "/bin/focus-t3"
@@ -75,12 +84,14 @@ Panel {
   property string keyboardView: ""
   property string pendingFocus: ""
   property var currentNotice: null
+  property string islandApprovalKey: ""
   property bool hoverOpen: false
   property bool islandPinned: false
   readonly property bool islandOpen: hoverOpen || islandPinned
   readonly property bool canHoverOpen: crabDisplay && visible && !opened && !keyboardView && !islandPinned && !!bar && !!screenObj
   readonly property bool popupHovered: noticePopup.open && noticePopup.containsMouse
-  readonly property bool pointerOverTrigger: button.tooltipHovered || (clockZone.overClock && !launcher.tooltipHovered)
+  readonly property bool pointerOverTrigger: button.tooltipHovered
+    || (clockZone.overClock && !launcher.tooltipHovered && !spotifyButton.tooltipHovered)
 
   IslandPalette {
     id: clawPalette
@@ -120,12 +131,31 @@ Panel {
 
   function activateNotice() {
     if (!currentNotice) return
+    var row = service && currentNotice.key ? service.rowByKey(currentNotice.key) : null
+    if (crabDisplay && currentNotice.kind === "needs_input" && (currentNotice.pendingKind === "command"
+      || (row && row.state === "input" && row.pendingKind === "command"))) {
+      reviewApproval(currentNotice.key)
+      return
+    }
     openAt(currentNotice.key)
   }
 
+  function reviewApproval(key) {
+    if (!crabDisplay) { openAt(key); return }
+    if (opened) close()
+    noticeOwner.close()
+    islandApprovalKey = key
+    keyboardWindowCreated = true
+    keyboardView = "approval"
+  }
+
   function openKeyboardView(view) {
-    if (keyboardView === view) {
-      keyboardView = ""
+    if (keyboardView === view || (view === "home" && keyboardView === "approval")) {
+      keyboardOwner.close()
+      return
+    }
+    if (view === "home" && crabDisplay && commandApprovalPending) {
+      reviewApproval("")
       return
     }
     if (opened) close()
@@ -166,14 +196,18 @@ Panel {
 
   function closeIsland() {
     islandPinned = false
+    islandApprovalKey = ""
     closeHover()
   }
 
   function toggleIsland() {
+    if (keyboardView === "approval") { keyboardOwner.close(); return }
     keyboardView = ""
     if (opened) close()
     if (islandPinned) {
       closeIsland()
+    } else if (commandApprovalPending) {
+      reviewApproval("")
     } else {
       noticePopup.preview = true
       islandPinned = true
@@ -212,9 +246,9 @@ Panel {
     }
   }
 
-  implicitWidth: vertical ? Math.max(button.implicitWidth, launcher.implicitWidth)
-    : button.implicitWidth + launcher.implicitWidth
-  implicitHeight: vertical ? button.implicitHeight + launcher.implicitHeight
+  implicitWidth: vertical ? Math.max(button.implicitWidth, launcher.implicitWidth, showMusicTicker ? spotifyButton.implicitWidth : 0)
+    : button.implicitWidth + launcher.implicitWidth + spotifyButton.width
+  implicitHeight: vertical ? button.implicitHeight + launcher.implicitHeight + spotifyButton.height
     : Math.max(button.implicitHeight, launcher.implicitHeight)
 
   readonly property color ink: button.foreground
@@ -232,6 +266,8 @@ Panel {
     hoverOpen: hoverOpen, popupOpen: noticePopup.open, pinned: opened, islandPinned: islandPinned,
     pointerOverBar: pointerOverTrigger, pointerOverPopup: popupHovered, keyboardView: keyboardView,
     islandView: previewLoader.item ? previewLoader.item.view : "", islandProgress: noticePopup.progress,
+    musicTickerVisible: spotifyButton.visible, musicTickerWidth: showMusicTicker ? spotifyButton.width : 0,
+    musicTickerPlaying: showMusicTicker && spotifyPlaying,
     launcherVisible: launcher.visible, launcherWidth: launcher.width
   })
   // What the widget says, in words: its tooltip and its accessible name.
@@ -433,6 +469,38 @@ Panel {
     onPressed: mouseButton => { if (mouseButton === Qt.LeftButton) root.launchT3() }
   }
 
+  WidgetButton {
+    id: spotifyButton
+    bar: root.bar
+    x: root.vertical ? 0 : button.width + launcher.width
+    y: root.vertical ? button.height + launcher.height : 0
+    width: !root.showMusicTicker ? 0 : root.vertical ? root.width : implicitWidth
+    height: !root.showMusicTicker ? 0 : root.vertical ? implicitHeight : root.height
+    horizontalMargin: 6
+    fixedWidth: root.vertical ? -1 : ticker.implicitWidth + scaledHorizontalMargin * 2
+    fixedHeight: root.vertical ? Style.bar.iconSlot : -1
+    hasVisualContent: root.showMusicTicker
+    labelVisible: false
+    tooltipText: qsTr("Open Music")
+    Accessible.role: Accessible.Button
+    Accessible.name: qsTr("Open Music — %1").arg(ticker.fullTitle)
+    Accessible.onPressAction: root.openKeyboardView("music")
+    onPressed: mouseButton => { if (mouseButton === Qt.LeftButton) root.openKeyboardView("music") }
+
+    MusicTicker {
+      id: ticker
+      anchors.centerIn: parent
+      markerSize: Math.max(1, Math.min(Style.space(27), spotifyButton.barSize - Style.space(2)))
+      labelLimit: root.vertical ? 0 : Math.min(Style.space(264),
+        root.screenObj ? root.screenObj.width * 0.22 : Style.space(264))
+      title: root.spotifyTitle
+      artist: root.spotifyArtist
+      ink: spotifyButton.foreground
+      animate: root.animateCrab && root.spotifyPlaying
+      Accessible.ignored: true
+    }
+  }
+
   // Observe the clock and the empty stretch near it without taking input
   // from other bar widgets.
   Item {
@@ -562,7 +630,9 @@ Panel {
     pinned: root.islandPinned
     open: !root.opened && (root.islandOpen || !!root.currentNotice)
     reduceMotion: root.reduceMotion
-    tint: clawPalette.island
+    tint: clawPalette.surfaceBottom
+    highlight: clawPalette.surfaceTop
+    rim: clawPalette.rim
     frostAlpha: root.bar && root.bar.background.a > 0 ? root.bar.background.a : 0.96
     padding: preview ? Style.spacing.popupPadding : Style.space(8)
     islandWidth: Style.space(preview ? 948 : 400)
@@ -590,6 +660,7 @@ Panel {
         palette: clawPalette
         service: root.service
         overview: root.islandOverview
+        approvalKey: root.islandApprovalKey
         animationPack: root.animationPack
         active: root.islandOpen
         pinned: root.islandPinned
@@ -598,6 +669,7 @@ Panel {
         onCloseRequested: root.closeIsland()
         onThreadRequested: key => root.openAt(key)
         onFullRequested: root.openAt("")
+        onLaunchRequested: row => root.launchT3(row)
         onNoticeActivated: root.activateNotice()
         onNoticeDismissed: root.dismissNotice()
       }
@@ -606,7 +678,7 @@ Panel {
 
   QtObject {
     id: keyboardOwner
-    function close() { root.keyboardView = "" }
+    function close() { root.keyboardView = ""; root.islandApprovalKey = "" }
   }
 
   Loader {
@@ -617,7 +689,7 @@ Panel {
       bar: root.bar
       owner: keyboardOwner
       screen: root.screenObj
-      colors: root.theme ? root.theme.popup : ({})
+      palette: clawPalette
       reduceMotion: root.reduceMotion
       onDismissRequested: keyboardOwner.close()
       onOpenChanged: if (open) Qt.callLater(function() { if (open) keyboardIsland.forceActiveFocus() })
@@ -628,6 +700,8 @@ Panel {
         palette: clawPalette
         service: root.service
         overview: root.islandOverview
+        approvalKey: root.islandApprovalKey
+        approvalOnly: root.keyboardView === "approval"
         animationPack: root.animationPack
         active: root.keyboardView !== ""
         pinned: true
@@ -638,11 +712,11 @@ Panel {
         onThreadRequested: key => root.openAt(key)
         onFullRequested: root.openAt("")
         onLaunchRequested: row => root.launchT3(row)
-        Component.onCompleted: if (root.keyboardView) view = root.keyboardView
+        Component.onCompleted: if (root.keyboardView) view = root.keyboardView === "approval" ? "home" : root.keyboardView
         Connections {
           target: root
           function onKeyboardViewChanged() {
-            if (root.keyboardView) keyboardIsland.view = root.keyboardView
+            if (root.keyboardView) keyboardIsland.view = root.keyboardView === "approval" ? "home" : root.keyboardView
           }
         }
       }
@@ -698,7 +772,7 @@ Panel {
       bar: root.bar
       owner: root
       screen: root.screenObj
-      colors: root.theme ? root.theme.popup : ({})
+      palette: clawPalette
       reduceMotion: root.reduceMotion
       onDismissRequested: root.close()
       onOpenChanged: if (open) Qt.callLater(function() { floatContent.keyCatcher.forceActiveFocus() })

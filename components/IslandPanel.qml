@@ -15,6 +15,8 @@ Item {
   property bool reduceMotion: false
   property string animationPack: "classic"
   property string view: "home"
+  property string approvalKey: ""
+  property bool approvalOnly: false
   property bool keyboardMode: false
   property real availableHeight: Style.space(600)
   onViewChanged: if (keyboardMode && active) forceActiveFocus()
@@ -26,9 +28,24 @@ Item {
   Keys.onPressed: function(event) {
     if (!root.keyboardMode || (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) return
     event.accepted = true
+    if (approval.visible && (event.key === Qt.Key_Y || event.key === Qt.Key_N)) {
+      if (!event.isAutoRepeat) approval.handleKey(event.key)
+      return
+    }
     if (event.isAutoRepeat && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) return
+    if (approval.visible && event.isAutoRepeat && (event.key === Qt.Key_Space || event.key === Qt.Key_Escape)) return
+    if (approval.handleKey(event.key)) return
+    if (root.approvalOnly) {
+      if (event.key === Qt.Key_Escape) root.closeRequested()
+      else if (event.key === Qt.Key_Left || event.key === Qt.Key_Right) {
+        var step = event.key === Qt.Key_Right ? 1 : -1
+        approval.selectRelative(Qt.application.layoutDirection === Qt.RightToLeft ? -step : step)
+      } else event.accepted = false
+      return
+    }
     switch (event.key) {
     case Qt.Key_Escape:
+      if (root.view === "agents" && featureLoader.item && featureLoader.item.handleKey(event.key)) return
       if (root.view !== "home") root.view = "home"
       else root.closeRequested()
       return
@@ -112,7 +129,8 @@ Item {
 
   readonly property var counts: service ? Store.tally(service.rows) : ({ needs: 0, working: 0 })
   readonly property var meters: service ? Island.providers(service.environments) : []
-  readonly property int navSize: Math.min(Style.space(39), Math.max(22, Math.floor((width - Style.space(42)) / (pinned ? 7 : 6))))
+  readonly property bool showNavLabels: width >= Style.space(590)
+  readonly property real navButtonWidth: Math.max(1, (width - Style.space(22)) / 6)
   readonly property bool noticeHovered: banner.hovered
   implicitHeight: layout.implicitHeight + 1
 
@@ -122,19 +140,34 @@ Item {
     property string icon: ""
     property string label: ""
     property bool selected: false
+    property bool compact: false
     property bool keyboardHighlighted: false
     signal activated()
-    width: root.navSize
-    height: width
-    radius: width / 2
-    color: selected || hover.hovered ? root.palette.secondary : "transparent"
+    width: compact ? Style.space(34) : root.navButtonWidth
+    height: Style.space(36)
+    radius: height / 2
+    color: selected ? root.palette.selected : hover.hovered ? root.palette.secondary : "transparent"
     border.width: keyboardHighlighted ? 2 : 0
-    border.color: root.palette.strong
-    LucideIcon {
+    border.color: root.palette.focus
+    Row {
       anchors.centerIn: parent
-      name: navButton.icon
-      size: Style.space(17)
-      color: navButton.selected ? root.palette.strong : root.palette.fg
+      spacing: Style.space(6)
+      LucideIcon {
+        anchors.verticalCenter: parent.verticalCenter
+        name: navButton.icon
+        size: Style.space(16)
+        color: navButton.selected ? root.palette.strong : root.palette.fg
+      }
+      Text {
+        visible: root.showNavLabels && !navButton.compact
+        anchors.verticalCenter: parent.verticalCenter
+        text: navButton.label
+        textFormat: Text.PlainText
+        font.family: root.palette.uiFamily
+        font.pixelSize: Typo.bodySmall
+        font.bold: navButton.selected
+        color: root.palette.strong
+      }
     }
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
     TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: navButton.activated() }
@@ -152,7 +185,7 @@ Item {
       id: banner
       width: parent.width
       height: implicitHeight
-      visible: !!notice
+      visible: !root.approvalOnly && !!notice
       notice: root.notice
       animationPack: root.animationPack
       colors: root.service ? root.service.theme.popup : ({})
@@ -163,13 +196,68 @@ Item {
     }
 
     Item {
+      visible: !root.approvalOnly
       width: parent.width
-      height: Style.space(48)
-      Row {
-        id: nav
+      height: Style.space(34)
+
+      Text {
         anchors.left: parent.left
+        anchors.leftMargin: Style.space(6)
         anchors.verticalCenter: parent.verticalCenter
-        spacing: Style.space(3)
+        text: qsTr("Clawd Watch")
+        textFormat: Text.PlainText
+        font.family: root.palette.uiFamily
+        font.pixelSize: Typo.title
+        font.bold: true
+        color: root.palette.strong
+      }
+
+      Row {
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: Style.space(12)
+        Text {
+          anchors.verticalCenter: parent.verticalCenter
+          visible: root.width >= Style.space(440) && root.counts.needs > 0
+          text: qsTr("%1 needs you").arg(root.counts.needs)
+          textFormat: Text.PlainText
+          font.family: root.palette.uiFamily
+          font.pixelSize: Typo.bodySmall
+          color: root.palette.needsYouText
+        }
+        Text {
+          anchors.verticalCenter: parent.verticalCenter
+          visible: root.width >= Style.space(330) && root.counts.working > 0
+          text: qsTr("%1 working").arg(root.counts.working)
+          textFormat: Text.PlainText
+          font.family: root.palette.uiFamily
+          font.pixelSize: Typo.bodySmall
+          color: root.palette.muted
+        }
+        NavButton {
+          visible: root.pinned
+          compact: true
+          icon: "x"
+          label: qsTr("Close")
+          onActivated: root.closeRequested()
+        }
+      }
+    }
+
+    Rectangle {
+      visible: !root.approvalOnly
+      width: parent.width
+      height: Style.space(46)
+      radius: height / 2
+      border.width: 1
+      border.color: root.palette.rim
+      gradient: Gradient {
+        GradientStop { position: 0; color: root.palette.glassTop }
+        GradientStop { position: 1; color: root.palette.glassBottom }
+      }
+      Row {
+        anchors.centerIn: parent
+        spacing: Style.space(2)
         NavButton {
           icon: "house"
           label: qsTr("Home")
@@ -193,71 +281,45 @@ Item {
         }
         NavButton {
           icon: "bot"
-          label: qsTr("Subagents")
+          label: qsTr("Agents")
           selected: root.view === "agents"
           keyboardHighlighted: root.keyboardMode && root.view === "agents"
           onActivated: root.view = "agents"
         }
-      }
-
-      Row {
-        anchors.right: parent.right
-        anchors.verticalCenter: parent.verticalCenter
-        spacing: Style.space(8)
-        Text {
-          anchors.verticalCenter: parent.verticalCenter
-          visible: root.width >= Style.space(540) && root.counts.needs > 0
-          text: qsTr("%1 needs you").arg(root.counts.needs)
-          textFormat: Text.PlainText
-          color: root.palette.needsYouText
-          font.family: Style.font.family
-          font.pixelSize: Typo.body
-        }
-        Text {
-          anchors.verticalCenter: parent.verticalCenter
-          visible: root.width >= Style.space(540) && root.counts.needs > 0
-          text: "·"
-          textFormat: Text.PlainText
-          color: root.palette.muted
-          font.family: Style.font.family
-          font.pixelSize: Typo.body
-        }
-        Text {
-          anchors.verticalCenter: parent.verticalCenter
-          visible: root.width >= Style.space(540)
-          text: qsTr("%1 working").arg(root.counts.working)
-          textFormat: Text.PlainText
-          color: root.palette.fg
-          font.family: Style.font.family
-          font.pixelSize: Typo.body
-        }
         NavButton {
           icon: "gauge"
-          label: qsTr("Usage limits")
+          label: qsTr("Usage")
           selected: root.view === "usage"
           keyboardHighlighted: root.keyboardMode && root.view === "usage"
           onActivated: root.view = "usage"
         }
         NavButton {
           icon: "music"
-          label: qsTr("Spotify now playing")
+          label: qsTr("Music")
           selected: root.view === "music"
           keyboardHighlighted: root.keyboardMode && root.view === "music"
           onActivated: root.view = "music"
         }
-        NavButton {
-          visible: root.pinned
-          icon: "x"
-          label: qsTr("Close")
-          onActivated: root.closeRequested()
-        }
       }
+    }
+
+    IslandApproval {
+      id: approval
+      width: parent.width
+      height: implicitHeight
+      active: root.active && root.pinned && root.view === "home"
+      showWhenEmpty: root.approvalOnly
+      preferredKey: root.approvalKey
+      palette: root.palette
+      service: root.service
+      commandHeight: Math.max(Style.space(48), Math.min(Style.space(144), root.availableHeight - Style.space(root.approvalOnly ? 64 : 245)))
+      onOpenInT3: row => root.launchRequested(row)
     }
 
     IslandHome {
       width: parent.width
       height: implicitHeight
-      visible: root.view === "home"
+      visible: !root.approvalOnly && root.view === "home" && !approval.visible
       palette: root.palette
       service: root.service
       overview: root.overview
@@ -295,8 +357,8 @@ Item {
       id: musicView
       IslandMusic {
         palette: root.palette
+        service: root.service
         active: root.active
-        animationPack: root.animationPack
         reduceMotion: root.reduceMotion
       }
     }
@@ -311,7 +373,7 @@ Item {
       radius: Style.space(24)
       border.color: root.palette.hairline
       border.width: 1
-      color: root.palette.card
+      color: root.palette.inset
       Loader {
         id: threadLoader
         anchors.fill: parent
@@ -323,6 +385,7 @@ Item {
           reduceMotion: root.reduceMotion
           keyboardAvailable: root.keyboardMode
           showFooter: false
+          showHeader: false
           searchReturnFocus: root.keyboardMode ? root : keyCatcher
           animationPack: root.animationPack
           onCloseRequested: root.closeRequested()
@@ -382,17 +445,15 @@ Item {
 
     Text {
       id: keyHelp
-      visible: root.keyboardMode
+      visible: root.keyboardMode && !root.approvalOnly
       width: parent.width
       textFormat: Text.PlainText
       wrapMode: Text.WordWrap
       color: root.palette.muted
-      font.family: Style.font.family
-      font.pixelSize: Typo.body
-      text: qsTr("←/→ Views · ↑/↓ Select or scroll · Enter Open · H Home · A Agents · M Music · U Usage · 1 Needs you · 4 Threads · / Search · O T3 Code · Esc Back/Close")
-        + (root.view === "agents" ? "\n" + qsTr("↑/↓ Select · Enter Open subagent thread")
-          : root.view === "home" ? "\n" + qsTr("↑/↓ Home action · Enter Activate highlighted action")
-          : root.view === "usage" ? "\n" + qsTr("↑/↓ Scroll") : "")
+      font.family: root.palette.uiFamily
+      font.pixelSize: Typo.bodySmall
+      text: qsTr("←/→ Views · ↑/↓ Select or scroll · Enter Open · Esc Back or close")
+        + "\n" + qsTr("H Home · 1 Needs you · 4 Threads · A Agents · U Usage · M Music · / Search · O Open in T3")
     }
   }
 }

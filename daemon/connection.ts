@@ -2,14 +2,15 @@
 //   resolve URL (SSH forward) → descriptor (pinned id) → session check → ws ticket
 //   → /ws: subscribeShell (+ resume cursor), subscribeServerConfig, subscribeThread per watched thread.
 // Falls back to HTTP polling while the socket cannot be established; keeps last-good rows as stale.
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { Environment } from "./config.ts";
 import { type Notice, TransitionDetector } from "./events.ts";
 import { getDescriptor, requestJson } from "./http.ts";
 import { ATTENTION, BUSY, buildRows, countRows, type Counts, type Row } from "./model.ts";
+import { pairingScopes } from "./pairing.ts";
 import { RpcSocket } from "./rpc.ts";
 import { ShellStore } from "./shell-store.ts";
-import { type Detail, ThreadWatch } from "./thread-watch.ts";
+import { type CommandDecision, type Detail, ThreadWatch } from "./thread-watch.ts";
 import { environmentBase, usesTunnel } from "./tunnel.ts";
 import { clean, Failure, failureCode, isObject, ms } from "./util.ts";
 
@@ -36,6 +37,7 @@ export interface EnvironmentView {
   serverVersion: string;
   lastLiveAt: number | null;
   sessionExpiresAt: number | null;
+  canApproveCommands?: boolean;
   retryAt: number | null;
   providers: ProviderView[];
   counts: Counts;
@@ -66,6 +68,8 @@ export class EnvironmentConnection {
   private lastLiveAt: number | null = null;
   private sessionExpiresAt: number | null;
   private sessionCheckedAt = 0;
+  private approvalScope = false;
+  private submittingApprovals = new Set<string>();
   private providers: ProviderView[] = [];
   private rows: Row[] = [];
   private hasData = false;
@@ -207,6 +211,10 @@ export class EnvironmentConnection {
     if (Date.now() - this.sessionCheckedAt < SESSION_RECHECK) return;
     const session = await requestJson(this.base, "/api/auth/session", { token: this.env.token, maxBytes: 64 * 1024 });
     if (session.authenticated !== true) throw new Failure("authentication_required");
+    const scopes = session.permissions ?? session.scopes;
+    const needed = pairingScopes(true);
+    this.approvalScope = Array.isArray(scopes) && scopes.length === needed.length
+      && needed.every((scope) => scopes.includes(scope));
     const expires = ms(session.expiresAt);
     if (expires !== null) this.sessionExpiresAt = expires;
     this.sessionCheckedAt = Date.now();
@@ -370,6 +378,7 @@ export class EnvironmentConnection {
 
   private subscribeThread(threadId: string, slot: WatchSlot) {
     if (!this.socket || slot.requestId) return;
+    slot.watch.synchronized = false;
     const payload: Record<string, unknown> = { threadId, requestCompletionMarker: true, acceptBoundedSnapshot: true };
     if (slot.watch.sequence >= 0) payload.afterSequence = slot.watch.sequence;
     const socket = this.socket;
@@ -406,6 +415,30 @@ export class EnvironmentConnection {
     (slot as any).sweep = setTimeout(() => this.reconcileWatches(), holdMs + 1000);
   }
 
+  private get canApproveCommands(): boolean {
+    return this.state === "live" && this.approvalScope && this.socket?.isOpen === true;
+  }
+
+  async respondToCommand(threadId: string, requestId: string, decision: CommandDecision, reviewedCommand?: string) {
+    const socket = this.socket;
+    if (!socket || !this.canApproveCommands) throw new Failure("approval_unavailable");
+    const slot = this.watches.get(threadId);
+    const pending = slot?.watch.synchronized && slot.requestId
+      && slot.watch.detail().pending.find((item) => item.id === requestId);
+    if (!pending || !pending.commandDecisions?.includes(decision)) throw new Failure("approval_unavailable");
+    if (decision === "accept" && reviewedCommand !== pending.prompt) throw new Failure("approval_changed");
+    const key = JSON.stringify([threadId, requestId]);
+    if (this.submittingApprovals.has(key)) throw new Failure("already_submitting");
+    this.submittingApprovals.add(key);
+    try {
+      await socket.call("orchestration.dispatchCommand", {
+        type: "runtime-request.respond", commandId: randomUUID(), threadId, requestId, decision,
+      });
+    } finally {
+      this.submittingApprovals.delete(key);
+    }
+  }
+
   view(): EnvironmentView {
     const live = this.state === "live" || this.state === "polling";
     return {
@@ -419,6 +452,7 @@ export class EnvironmentConnection {
       serverVersion: this.serverVersion,
       lastLiveAt: live ? Date.now() : this.lastLiveAt,
       sessionExpiresAt: this.sessionExpiresAt,
+      canApproveCommands: this.canApproveCommands,
       retryAt: live ? null : this.retryAt,
       providers: this.providers,
       counts: countRows(this.rows),

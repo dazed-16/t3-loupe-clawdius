@@ -1,8 +1,8 @@
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
 import qs.Commons
-import qs.Commons as Omarchy
 
 // Experimental presentation: the panel as a centered floating card over a dimmed
 // backdrop, sized for many threads. Click outside or press Esc to close.
@@ -12,7 +12,7 @@ PanelWindow {
   property bool open: false
   property var bar: null
   property var owner: null
-  property var colors: ({})
+  required property QtObject palette
   // Wider as the text grows, so a size bump adds legibility rather than truncation.
   property real cardWidth: Style.space(820 + Math.max(0, Typo.bump) * 56)
   property real maxHeightRatio: 0.84
@@ -44,12 +44,22 @@ PanelWindow {
     anchors.fill: parent
     color: "#000000"
     // Strong enough to read on dark themes, where a light dim barely registers.
-    opacity: win.open ? 0.58 : 0
-    Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    opacity: win.open ? 0.40 : 0
+    Behavior on opacity { NumberAnimation { duration: win.reduceMotion ? 0 : Style.duration(180); easing.type: Easing.OutCubic } }
     MouseArea {
       anchors.fill: parent
       onClicked: win.dismissRequested()
     }
+  }
+
+  RectangularShadow {
+    anchors.fill: card
+    radius: card.radius
+    blur: Style.space(30)
+    spread: Style.space(2)
+    offset: Qt.vector2d(0, Style.space(10))
+    color: "#66000000"
+    opacity: card.opacity
   }
 
   Rectangle {
@@ -63,16 +73,29 @@ PanelWindow {
     width: Math.min(win.cardWidth, win.width - Style.gapsOut * 4)
     height: Math.min(tallest, slot.implicitContentHeight + win.padding * 2)
     // The foot glides to its new place; with reduced motion it is simply there.
-    Behavior on height { enabled: win.open && !win.reduceMotion; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-    radius: Style.cornerRadius
-    color: win.colors.background || Omarchy.Color.popups.background
+    Behavior on height { enabled: win.open && !win.reduceMotion; NumberAnimation { duration: Style.duration(140); easing.type: Easing.OutCubic } }
+    radius: Style.space(23)
+    gradient: Gradient {
+      GradientStop { position: 0; color: win.palette.alpha(win.palette.surfaceTop, 0.97) }
+      GradientStop { position: 1; color: win.palette.alpha(win.palette.surfaceBottom, 0.99) }
+    }
     // A quiet hairline; the dimmed backdrop already separates the card.
     border.width: 1
-    border.color: win.colors.line || Omarchy.Color.popups.border
+    border.color: win.palette.rim
     opacity: win.open ? 1 : 0
     scale: win.open ? 1 : 0.965
-    Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-    Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+    Behavior on opacity { NumberAnimation { duration: win.reduceMotion ? 0 : Style.duration(180); easing.type: Easing.OutCubic } }
+    Behavior on scale { NumberAnimation { duration: win.reduceMotion ? 0 : Style.duration(220); easing.type: Easing.OutCubic } }
+
+    Rectangle {
+      anchors.fill: parent
+      anchors.margins: 2
+      radius: Math.max(0, card.radius - 2)
+      color: "transparent"
+      border.width: 1
+      border.color: win.palette.shine
+      opacity: 0.38
+    }
 
     // Swallow clicks so they don't reach the backdrop.
     MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }

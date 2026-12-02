@@ -14,6 +14,8 @@ PopupWindow {
   property bool open: false
   property bool pinned: false
   property bool reduceMotion: false
+  property color highlight: tint
+  property color rim: "transparent"
   property color tint: "#101315"
   property real frostAlpha: 1
   property int islandWidth: Style.space(948)
@@ -104,7 +106,12 @@ PopupWindow {
     topRightRadius: topLeftRadius
     bottomLeftRadius: root.vertical || !root.fromBottom ? radius : 0
     bottomRightRadius: bottomLeftRadius
-    color: Qt.rgba(root.tint.r, root.tint.g, root.tint.b, root.frostAlpha)
+    border.width: 1
+    border.color: root.rim
+    gradient: Gradient {
+      GradientStop { position: 0; color: Qt.rgba(root.highlight.r, root.highlight.g, root.highlight.b, root.frostAlpha) }
+      GradientStop { position: 1; color: Qt.rgba(root.tint.r, root.tint.g, root.tint.b, root.frostAlpha) }
+    }
     opacity: Math.min(1, root.progress * 5)
     clip: true
 

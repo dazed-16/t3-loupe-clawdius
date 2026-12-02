@@ -5,6 +5,7 @@ import "../../components"
 import "../.." as Plugin
 import "../../lib/Palette.js" as Palette
 import "../../lib/Store.js" as Store
+import "../../lib/Music.js" as Music
 import qs.Commons
 import Quickshell.Services.Mpris
 
@@ -143,6 +144,34 @@ TestCase {
   }
 
   Component {
+    id: musicTickerC
+    MusicTicker { labelLimit: 260 }
+  }
+
+  function test_barMusicFitsAndKeepsBothMetadataFieldsAsPlainText() {
+    var ticker = createTemporaryObject(musicTickerC, tc, { title: "Feel The Funk - Club Mix", artist: "Sebastian Knight" })
+    var track = named(ticker, "tickerTrack")[0]
+    var artist = named(ticker, "tickerArtist")[0]
+    compare(ticker.fullTitle, "Feel The Funk - Club Mix — Sebastian Knight")
+    compare(track.text, ticker.title)
+    verify(track.y === artist.y)
+    ticker.labelLimit = 145
+    ticker.title = Music.metadata("<b>This title is unusually long</b>\nwith a line break", 120)
+    compare(track.textFormat, Text.PlainText)
+    compare(track.fullText, "<b>This title is unusually long</b> with a line break")
+    verify(track.truncated || track.text.endsWith("…"))
+    verify(artist.visible && artist.text.startsWith("Seb"))
+    tryVerify(function() { return ticker.implicitWidth === ticker.labelWidth + ticker.markerSize + ticker.spacing })
+    var dj = named(ticker, "musicClawd:dj-deck")[0]
+    verify(!dj.playing)
+    ticker.animate = true
+    tryVerify(function() { return dj.playing && dj.frameCount > 1 })
+    ticker.labelLimit = 0
+    tryCompare(ticker, "implicitWidth", ticker.markerSize)
+    verify(!track.visible && !artist.visible)
+  }
+
+  Component {
     id: musicC
     IslandMusic {
       width: 780
@@ -152,28 +181,75 @@ TestCase {
   }
 
   function test_musicUsesLocalSpotifyAndStopsAnimationWhenPaused() {
-    var music = createTemporaryObject(musicC, tc)
+    var artUrl = "https://i.scdn.co/image/ab67616d0000b2731ebcf12dd60401e8140d9262"
+    var artwork = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVQI12P8Xx/AwMDAxMDAwMDAAAAWgQHSH/1rrQAAAABJRU5ErkJggg=="
+    var requestedArtwork = ""
+    var music = createTemporaryObject(musicC, tc, { service: {
+      settings: {}, artworkKey: artUrl, artworkData: artwork,
+      requestArtwork: function(url) { requestedArtwork = url }
+    } })
     verify(has(music, /^Spotify isn’t available$/))
     var spotify = { dbusName: "org.mpris.MediaPlayer2.spotify", isPlaying: true,
-      trackTitle: "<b>Example track</b>", trackArtist: "Example artist" }
+      trackTitle: "<b>Example track</b>", trackArtist: "Example artist", trackArtUrl: artUrl,
+      positionSupported: true, position: 63.9, lengthSupported: true, length: 220 }
     try {
       Mpris.players.values = [
         { dbusName: "org.mpris.MediaPlayer2.chromium", isPlaying: true, trackTitle: "Browser audio" },
         spotify
       ]
       verify(has(music, /^Example artist$/))
-      verify(has(music, /^NOW PLAYING$/))
+      verify(has(music, /^NOW PLAYING · 1:03 \/ 3:40$/))
+      compare(requestedArtwork, artUrl)
+      tryCompare(named(music, "spotifyCover")[0], "status", Image.Ready)
+      var gifs = ["dj-deck", "dj-vinyl", "guitar", "drums"].map(function(scene) {
+        return named(music, "musicClawd:" + scene)[0]
+      })
+      tryVerify(function() { return gifs.every(function(gif) { return gif.frameCount > 1 && gif.playing }) })
+      compare(new Set(gifs.map(function(gif) { return String(gif.source) })).size, 4)
+      var frames = gifs.map(function(gif) { return gif.currentFrame })
+      tryVerify(function() { return gifs.every(function(gif, index) { return gif.currentFrame !== frames[index] }) })
+      music.width = 315
+      tryVerify(function() { return gifs.every(function(gif) { return gif.parent.width > 0 && gif.visible }) })
       verify(music.dancing)
       music.reduceMotion = true
       verify(!music.dancing)
+      verify(gifs.every(function(gif) { return !gif.playing }))
       music.reduceMotion = false
       verify(!has(music, /^Browser audio$/))
-      Mpris.players.values = [Object.assign({}, spotify, { isPlaying: false })]
-      verify(has(music, /^PAUSED$/))
+      Mpris.players.values = [Object.assign({}, spotify, { isPlaying: false, position: 65 })]
+      verify(has(music, /^PAUSED · 1:05 \/ 3:40$/))
       verify(!music.dancing)
+      verify(gifs.every(function(gif) { return gif.visible && !gif.playing }))
     } finally {
       Mpris.players.values = []
     }
+  }
+
+  function test_commandApprovalButtonsFollowScopeAndSendTheSelectedRequest() {
+    var authorized = false
+    var submitted = []
+    var service = {
+      environment: function() { return { canApproveCommands: authorized } },
+      approvalState: function() { return "" },
+      respondToCommand: function(thread, requestId, decision, command) { submitted = [thread.id, requestId, decision, command || ""] }
+    }
+    var detail = {
+      pending: [{ id: "approval-1", kind: "command", since: now, prompt: "printf 'hello'",
+        options: [], questions: [], commandDecisions: ["accept", "decline"] }],
+      activity: [], runs: [], subagents: [], todo: null
+    }
+    var view = createTemporaryObject(detailC, tc, { service: service, detail: detail,
+      row: row({ state: "input", pendingKind: "command" }) })
+    var button = named(view, "approveCommand")[0]
+    verify(!button.visible)
+    authorized = true
+    view.service = Object.assign({}, service)
+    verify(button.visible)
+    button.clicked()
+    compare(submitted, ["t", "approval-1", "accept", "printf 'hello'"])
+    var decline = named(view, "declineCommand")[0]
+    decline.clicked()
+    compare(submitted, ["t", "approval-1", "decline", ""])
   }
 
   function test_animationPacksLoadAndRespectReducedMotion() {
@@ -477,10 +553,16 @@ TestCase {
       property var requested: []
       // What the panel sent to the collector, and the collector's word on how a copy ended.
       property var sent: []
+      property string decisionState: ""
       signal copied(bool ok)
       function rowByKey(key) { for (var i = 0; i < rows.length; i++) if (rows[i].key === key) return rows[i]; return null }
       function environment(id) { for (var i = 0; i < environments.length; i++) if (environments[i].id === id) return environments[i]; return null }
       function requestDetail(envId, threadId) { requested = requested.concat([envId + ":" + threadId]) }
+      function approvalState(thread, requestId) { return decisionState }
+      function respondToCommand(thread, requestId, decision, command) {
+        sent = sent.concat([{ threadId: thread.id, requestId: requestId, decision: decision, command: command }])
+        decisionState = "sending"
+      }
       function refresh() {}
       function send(obj) { sent = sent.concat([obj]) }
       function stepTextSize(d) {}
@@ -495,6 +577,62 @@ TestCase {
   }
 
   function liveEnv(id, label) { return { id: id, label: label, sshHost: "", state: "live", stale: false, url: "", sessionExpiresAt: now + 20 * 86400000, providers: [] } }
+
+  function test_islandLetsYouReviewAndApproveTheCommandFromAnAlert() {
+    var svc = createTemporaryObject(serviceC, tc)
+    var env = liveEnv("e", "laptop")
+    env.canApproveCommands = true
+    svc.environments = [env]
+    var head = row({ id: "plan", key: "e:plan", state: "plan" })
+    var first = row({ id: "a", key: "e:a", title: "First command", state: "input", pendingKind: "command" })
+    var second = row({ id: "b", key: "e:b", title: "Second command", state: "input", pendingKind: "command" })
+    svc.rows = [head, first, second]
+    var command = "printf '<b>hi</b>'\nprintf 'there'"
+    svc.details = {
+      "e:a": { pending: [{ id: "first", kind: "command", prompt: "pwd", commandDecisions: ["accept", "decline"] }] },
+      "e:b": { pending: [{ id: "second", kind: "command", prompt: command, commandDecisions: ["accept", "decline"] }] }
+    }
+    var island = createTemporaryObject(islandC, tc, { service: svc, overview: { lead: head, rail: [first, second] },
+      keyboardMode: true })
+    verify(!has(island, /^Command approval$/))
+    island.approvalKey = "e:b"
+    island.pinned = true
+    island.approvalOnly = true
+    island.forceActiveFocus()
+    tryVerify(function() { return has(island, /^Command approval$/) })
+    var code = named(island, "islandApprovalCommand")[0]
+    var summary = named(island, "islandApprovalSummary")[0]
+    compare(code.text, command)
+    compare(code.textFormat, Text.PlainText)
+    compare(summary.text, command.replace("\n", " "))
+    verify(!code.visible)
+    tryVerify(function() { return island.implicitHeight < 100 }, 1000, "the approval fits in one row")
+    tryVerify(function() { return svc.requested.indexOf("e:b") >= 0 })
+    var approve = named(island, "approveCommand")[0]
+    verify(approve.visible && approve.enabled)
+    compare(approve.text, "(Y) Review")
+    keyClick(Qt.Key_Y)
+    verify(code.visible)
+    compare(svc.sent.length, 0)
+    compare(approve.text, "(Y) Approve")
+    keyClick(Qt.Key_Y)
+    compare(svc.sent, [{ threadId: "b", requestId: "second", decision: "accept", command: command }])
+    verify(!approve.enabled)
+    approve.clicked()
+    compare(svc.sent.length, 1)
+    svc.rows = [head, first]
+    tryVerify(function() { return !named(island, "approveCommand").some(function(button) { return button.visible }) })
+    var next = named(island, "nextIslandApproval")[0]
+    verify(next.visible)
+    svc.decisionState = ""
+    next.clicked()
+    tryCompare(summary, "text", "pwd")
+    verify(!code.visible)
+    keyClick(Qt.Key_N)
+    compare(svc.sent.length, 2)
+    compare(svc.sent[1].threadId, "a")
+    compare(svc.sent[1].decision, "decline")
+  }
 
   function test_islandBindsToTheT3FeedAcrossViews() {
     var svc = createTemporaryObject(serviceC, tc)

@@ -108,6 +108,7 @@ Rectangle {
   property color foreground: "white"
   property color accent: "white"
   property bool bordered: false
+  property bool focusable: false
   property string fontFamily: ""
   property real fontSize: 10
   signal clicked()
@@ -128,9 +129,10 @@ Text {
 test("components: status callout, disconnected state, detail and row render the right words", { skip: runner ? false : "qmltestrunner not installed" }, () => {
   const tmp = mkdtempSync(join(tmpdir(), "loupe-components-"));
   try {
-    for (const dir of ["components", "lib", "tests/qml", "qs/Commons", "qs/Ui", "Quickshell/Services/Mpris"]) mkdirSync(join(tmp, dir), { recursive: true });
+    for (const dir of ["components", "lib", "assets/music", "tests/qml", "qs/Commons", "qs/Ui", "Quickshell/Services/Mpris"]) mkdirSync(join(tmp, dir), { recursive: true });
     for (const file of readdirSync(join(root, "components"))) copyFileSync(join(root, "components", file), join(tmp, "components", file));
     for (const file of readdirSync(join(root, "lib"))) copyFileSync(join(root, "lib", file), join(tmp, "lib", file));
+    for (const file of readdirSync(join(root, "assets/music"))) copyFileSync(join(root, "assets/music", file), join(tmp, "assets/music", file));
     // Exercise Qt's playback without depending on downloaded third-party artwork.
     const gif = Buffer.from("R0lGODlhAgACAIEAANl3VwAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQACQAAACwAAAAAAgACAAAIBgABCAQQEAAh+QQBCwABACwAAAAAAgACAIEoJCMAAAAAAAAAAAAIBgABCAQQEAAh+QQBCgABACwAAAAAAgACAIHwtUUAAAAAAAAAAAAIBgABCAQQEAA7", "base64");
     for (const line of readFileSync(join(root, "assets", "animations", "sources.tsv"), "utf8").trim().split("\n").slice(1)) {

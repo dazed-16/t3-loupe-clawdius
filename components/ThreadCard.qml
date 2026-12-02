@@ -12,6 +12,7 @@ Item {
   property var row: ({})
   property var colors: ({})
   property var detail: null
+  property var service: null
   property double now: Date.now()
   property bool selected: false
   property bool expanded: false
@@ -212,6 +213,7 @@ Item {
         x: glyph.width + Style.space(8)
         width: parent.width - x
         sourceComponent: DetailView {
+          service: root.service
           row: root.row
           detail: root.detail
           colors: root.colors

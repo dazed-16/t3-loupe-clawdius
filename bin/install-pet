@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  printf '%s\n' 'Usage: install-pet merle-border-collie' \
+    '       install-pet import PET-ID /path/to/spritesheet.png-or-webp'
+}
+
+case "${1:-}" in
+  merle-border-collie)
+    [[ $# -eq 1 ]] || { usage >&2; exit 2; }
+    id=$1
+    ;;
+  import)
+    [[ $# -eq 3 && $2 =~ ^[a-z0-9]+(-[a-z0-9]+)*$ && ${#2} -le 48 && $2 != clawd && -f $3 ]] \
+      || { usage >&2; exit 2; }
+    id=$2
+    source_file=$3
+    ;;
+  -h|--help) usage; exit 0 ;;
+  *) usage >&2; exit 2 ;;
+esac
+
+tools=(magick file)
+if [[ -z ${source_file:-} ]]; then tools+=(curl sha256sum); fi
+for tool in "${tools[@]}"; do
+  command -v "$tool" >/dev/null || { printf 'Missing dependency: %s\n' "$tool" >&2; exit 1; }
+done
+
+target=${T3_LOUPE_CONFIG_DIR:-$HOME/.config/t3-loupe}/pets
+umask 077
+mkdir -p -- "$target"
+stage=$(mktemp -d -- "$target/.pet.XXXXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+
+if [[ -n ${source_file:-} ]]; then
+  [[ $(stat -c '%s' -L -- "$source_file") -le 3000000 ]] || { printf '%s\n' 'Pet image is too large.' >&2; exit 1; }
+  cp -- "$source_file" "$stage/source"
+else
+  curl --fail --silent --show-error --proto '=https' --max-time 20 --max-filesize 3000000 \
+    --output "$stage/source" \
+    --url 'https://raw.githubusercontent.com/Dipper30/codex-pets/27eed02c0ae28ddc2efa3b9ff9794f4ab03ae086/merle-border-collie/spritesheet.webp'
+  printf '%s  %s\n' '53168ddb1978c3d086c9a7c9b842ebb0f5337759319230b0c27a608e52363564' "$stage/source" \
+    | sha256sum --check --status
+fi
+
+case "$(file -b --mime-type -- "$stage/source")" in
+  image/png) format=png ;;
+  image/webp) format=webp ;;
+  *) printf '%s\n' 'Use a PNG or WebP pet sprite sheet.' >&2; exit 1 ;;
+esac
+
+image="$format:$stage/source[0]"
+limits=(-limit width 1536 -limit height 2288 -limit memory 192MiB -limit map 192MiB -limit disk 0)
+geometry=$(magick identify "${limits[@]}" -ping -format '%wx%h' "$image")
+case "$geometry" in
+  384x210) magick "${limits[@]}" "$image" "$stage/pet.png" ;;
+  1536x1872|1536x2288)
+    magick "${limits[@]}" "$image" -crop 1152x624+0+1248 +repage -filter point -resize '384x210!' "$stage/pet.png"
+    ;;
+  *) printf '%s\n' 'This image does not match a supported pet sprite sheet.' >&2; exit 1 ;;
+esac
+
+mv -f -- "$stage/pet.png" "$target/$id.png"
+printf 'Installed %s. Select it under Agents → Pets.\n' "$id"

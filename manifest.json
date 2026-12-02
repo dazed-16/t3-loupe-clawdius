@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "dazed-16",
   "license": "MIT",
-  "description": "Read-only T3 Code monitoring with the Clawdius island, live subagents, Spotify now playing, and animated crab.",
+  "description": "T3 Code monitoring and command approvals with the Clawd Watch island, live agents, pets, and Spotify now playing.",
   "kinds": [
     "bar-widget",
     "service"
@@ -30,6 +30,7 @@
     "defaults": {
       "display": "crab",
       "animationPack": "classic",
+      "barCompanions": "off",
       "reduceMotion": false,
       "panelWidth": 540,
       "presentation": "centered"
@@ -58,6 +59,14 @@
         ],
         "defaultValue": "classic",
         "description": "Select the artwork used for working, thinking, resting and input alerts."
+      },
+      {
+        "key": "barCompanions",
+        "type": "enum",
+        "label": "Spotify on the bar",
+        "options": ["off", "playing", "always"],
+        "defaultValue": "off",
+        "description": "Show a tiny DJ Clawd and the current Spotify track. Always also shows paused tracks."
       },
       {
         "key": "presentation",

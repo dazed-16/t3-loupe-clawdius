@@ -1,12 +1,16 @@
-// Pairing: exchange a one-time T3 pairing credential for a session narrowed to orchestration:read.
-// The wider pairing credential is consumed, never stored.
+// Exchange a one-time T3 pairing credential for a narrowly scoped session.
 import { spawn } from "node:child_process";
 import { type Environment, loadConfig, saveConfig, upsertEnvironment } from "./config.ts";
 import { getDescriptor, requestJson } from "./http.ts";
 import { Failure } from "./util.ts";
 
 export const READ_SCOPE = "orchestration:read";
+export const OPERATE_SCOPE = "orchestration:operate";
 const CLIENT_LABEL = "T3 Loupe";
+
+export function pairingScopes(approvals: boolean): string[] {
+  return approvals ? [READ_SCOPE, OPERATE_SCOPE] : [READ_SCOPE];
+}
 
 /** Accepts a bare token or a pairing link carrying it in the fragment or query. */
 export function extractCredential(input: string): string {
@@ -21,9 +25,10 @@ export function extractCredential(input: string): string {
   }
 }
 
-export async function exchange(base: string, credential: string, label: string, sshHost?: string): Promise<Environment> {
+export async function exchange(base: string, credential: string, label: string, sshHost?: string, approvals = false): Promise<Environment> {
   if (!credential) throw new Failure("credential_missing");
   const descriptor = await getDescriptor(base);
+  const requestedScopes = pairingScopes(approvals);
   const auth = await requestJson(base, "/oauth/token", {
     maxBytes: 64 * 1024,
     form: {
@@ -31,14 +36,15 @@ export async function exchange(base: string, credential: string, label: string, 
       subject_token: credential,
       subject_token_type: "urn:t3:params:oauth:token-type:environment-bootstrap",
       requested_token_type: "urn:ietf:params:oauth:token-type:access_token",
-      scope: READ_SCOPE,
+      scope: requestedScopes.join(" "),
       client_label: CLIENT_LABEL,
       client_device_type: "desktop",
       client_os: "linux",
     },
   });
   const scopes = new Set(String(auth.scope ?? "").split(/\s+/).filter(Boolean));
-  if (auth.token_type !== "Bearer" || scopes.size !== 1 || !scopes.has(READ_SCOPE) || typeof auth.access_token !== "string") {
+  if (auth.token_type !== "Bearer" || scopes.size !== requestedScopes.length
+    || !requestedScopes.every((scope) => scopes.has(scope)) || typeof auth.access_token !== "string") {
     throw new Failure("unexpected_scope");
   }
   const env: Environment = {
@@ -91,7 +97,7 @@ for process in pathlib.Path("/proc").glob("[0-9]*"):
             env["ELECTRON_RUN_AS_NODE"] = "1"
             command = [executable, entry]
         result = subprocess.run(command + ["auth", "pairing", "create", "--base-dir", str(base),
-            "--ttl", "5m", "--label", "T3 Loupe", "--json"],
+            "--ttl", "5m", "--label", "T3 Loupe", "--json"] + REQUESTED_SCOPE_ARGS,
             capture_output=True, text=True, timeout=20, env=env)
         if result.returncode != 0: raise SystemExit(4)
         print(json.dumps({"credential": json.loads(result.stdout)["credential"]}))
@@ -122,9 +128,12 @@ function runBounded(argv: string[], input: string, timeoutMs: number): Promise<s
 }
 
 /** Issue a credential on the host that serves `base`: locally, or through an approved SSH target. */
-export async function issueCredential(base: string, sshHost?: string, serverPort = 3773): Promise<string> {
+export async function issueCredential(base: string, sshHost?: string, serverPort = 3773, approvals = false): Promise<string> {
   const descriptor = await getDescriptor(base);
-  const script = ISSUE_SCRIPT.replace("EXPECTED_ID", JSON.stringify(descriptor.environmentId)).replace("SERVER_PORT", String(serverPort));
+  const scopeArgs = approvals ? pairingScopes(true).flatMap((scope) => ["--scope", scope]) : [];
+  const script = ISSUE_SCRIPT.replace("EXPECTED_ID", JSON.stringify(descriptor.environmentId))
+    .replace("SERVER_PORT", String(serverPort))
+    .replace("REQUESTED_SCOPE_ARGS", JSON.stringify(scopeArgs));
   let argv: string[];
   if (sshHost) {
     if (!/^[A-Za-z0-9][A-Za-z0-9_.@:-]{0,200}$/.test(sshHost)) throw new Failure("ssh_host_invalid");

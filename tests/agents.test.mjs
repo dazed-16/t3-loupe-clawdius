@@ -41,7 +41,7 @@ test("agents only expose a reported running tool label", () => {
 
 test("agents includes active sessions and provider-native subagents without active child shells", () => {
   const rows = [
-    { key: "e:root", id: "root", envId: "e", state: "working", title: "Parent session", provider: "codex",
+    { key: "e:root", id: "root", envId: "e", state: "working", title: "Parent session", provider: "personal",
       watchedSubagents: [
         { id: "native", childThreadId: "", title: "Delegated task", provider: "claudeAgent", model: "claude-haiku", status: "running" },
         { id: "pending", childThreadId: "child", title: "Starting task", provider: "codex", model: "gpt-6.2-sol", status: "pending" },
@@ -51,7 +51,7 @@ test("agents includes active sessions and provider-native subagents without acti
     { key: "e:child", id: "child", envId: "e", state: "idle", parentId: "root", subagent: true, title: "Child shell" },
     { key: "e:failed", id: "failed", envId: "e", state: "failed", parentId: "root", subagent: true, title: "Failed child" },
   ];
-  const result = Island.agents(rows, [{ id: "e", state: "live", providers: [] }], {});
+  const result = Island.agents(rows, [{ id: "e", state: "live", providers: [{ id: "personal", name: "Personal", driver: "codex" }] }], {});
   assert.deepEqual(Array.from(result, entry => [entry.title, entry.role, entry.state, entry.openable]), [
     ["Delegated task", "subagent", "working", false],
     ["Starting task", "subagent", "queued", true],

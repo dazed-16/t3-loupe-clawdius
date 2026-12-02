@@ -15,9 +15,9 @@ Rectangle {
     return typeof w.usedPercent === "number"
   }).slice(0, 2) : []
 
-  radius: Style.space(24)
+  radius: Style.space(18)
   color: palette.card
-  border.color: palette.hairline
+  border.color: palette.line
   border.width: 1
   implicitHeight: content.implicitHeight + Style.space(36)
 
@@ -34,12 +34,12 @@ Rectangle {
       height: Math.max(title.implicitHeight, stats.implicitHeight)
       Text {
         id: title
-        text: qsTr("LIMITS")
+        text: qsTr("Limits")
         textFormat: Text.PlainText
         color: root.palette.muted
-        font.family: Style.font.family
+        font.family: root.palette.uiFamily
         font.pixelSize: Style.font.caption
-        font.letterSpacing: 1.2
+        font.bold: true
       }
       Text {
         id: stats
@@ -47,7 +47,7 @@ Rectangle {
         text: qsTr("Stats")
         textFormat: Text.PlainText
         color: root.palette.muted
-        font.family: Style.font.family
+        font.family: root.palette.uiFamily
         font.pixelSize: Style.font.caption
       }
     }
@@ -74,7 +74,7 @@ Rectangle {
             textFormat: Text.PlainText
             elide: Text.ElideRight
             color: root.palette.strong
-            font.family: Style.font.family
+            font.family: root.palette.uiFamily
             font.pixelSize: Typo.body
           }
           Text {
@@ -83,13 +83,13 @@ Rectangle {
             text: Math.round(meter.used * 100) + "%"
             textFormat: Text.PlainText
             color: meter.used >= 0.9 ? root.palette.failed : root.palette.strong
-            font.family: Style.font.family
+            font.family: root.palette.uiFamily
             font.pixelSize: Typo.body
           }
         }
         Rectangle {
           width: parent.width
-          height: Style.space(4)
+          height: Style.space(6)
           radius: height / 2
           color: root.palette.alpha(root.palette.fg, 0.14)
 
@@ -120,7 +120,7 @@ Rectangle {
           textFormat: Text.PlainText
           elide: Text.ElideRight
           color: root.palette.muted
-          font.family: Style.font.family
+          font.family: root.palette.uiFamily
           font.pixelSize: Style.font.caption
         }
       }
@@ -133,7 +133,7 @@ Rectangle {
       textFormat: Text.PlainText
       wrapMode: Text.Wrap
       color: root.palette.muted
-      font.family: Style.font.family
+      font.family: root.palette.uiFamily
       font.pixelSize: Typo.body
     }
   }

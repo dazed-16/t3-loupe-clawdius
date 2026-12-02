@@ -3,11 +3,13 @@ ActivityRing 1.0 ActivityRing.qml
 CenteredWindow 1.0 CenteredWindow.qml
 Chip 1.0 Chip.qml
 Clawd 1.0 Clawd.qml
+CommandApprovalActions 1.0 CommandApprovalActions.qml
 CompactRow 1.0 CompactRow.qml
 DetailView 1.0 DetailView.qml
 FilterField 1.0 FilterField.qml
 IconButton 1.0 IconButton.qml
 IslandAgents 1.0 IslandAgents.qml
+IslandApproval 1.0 IslandApproval.qml
 IslandCrab 1.0 IslandCrab.qml
 IslandHome 1.0 IslandHome.qml
 IslandLimits 1.0 IslandLimits.qml
@@ -16,6 +18,8 @@ IslandPanel 1.0 IslandPanel.qml
 IslandPill 1.0 IslandPill.qml
 IslandPopup 1.0 IslandPopup.qml
 IslandMusic 1.0 IslandMusic.qml
+MusicClawd 1.0 MusicClawd.qml
+MusicTicker 1.0 MusicTicker.qml
 IdleLine 1.0 IdleLine.qml
 LucideIcon 1.0 LucideIcon.qml
 Meter 1.0 Meter.qml

@@ -1,11 +1,12 @@
 # T3 Loupe with Clawdius
 
-A live, read-only [T3 Code](https://t3.codes) monitor for the [Omarchy](https://omarchy.org) bar, with Clawdius’s animated crab, drop-down island, live subagents, and Spotify now playing.
+A live [T3 Code](https://t3.codes) monitor for the [Omarchy](https://omarchy.org) bar, with Clawdius’s animated crab, drop-down island, live subagents, and Spotify now playing.
 
 - **Hover over the clock or crab** to see the thread that needs you, other active threads, and provider limits. Click the crab to pin the island.
 - **Open Threads** for Loupe’s list of chats across your paired machines, with live activity, approvals, subagents, plans, and pull requests.
 - **Click T3 beside the crab** to start or focus the T3 Code desktop app.
-- **Open Agents** for running subagents, their tasks, providers, and any current tools T3 reports. **Open Music** for Spotify now playing and dancing Clawd.
+- **Open Agents** for running subagents, their tasks, providers, and current tools. Choose their artwork under **Pets**.
+- **Open Music** for Spotify’s album cover, track, artist, elapsed time, and four Clawd performances on turntables, vinyl, guitar, and drums.
 
 ## Quick start
 
@@ -45,9 +46,21 @@ Use `clawd-400` in both commands for Clawd 400, or set `animationPack classic` t
 
 MyClawd is offered for non-commercial use. The Clawd 400 artwork is CC BY 4.0 with the author’s attribution. [Third-party notices](THIRD_PARTY.md) has the original terms and source links.
 
+## Agent pets
+
+Open **Agents → Pets** to download the Merle Border Collie and choose which installed pets appear beside agents. Use **P** to open the picker in the keyboard island. Each agent keeps a consistent pet while the selection stays the same. Clawd is available by default and fills in whenever the selection has no installed pets.
+
+To add your own pet, use the bundled installer. Downloads and imports require ImageMagick and `file`.
+
+```sh
+~/.config/omarchy/plugins/dazed-16.t3-loupe-clawdius/bin/install-pet import my-pet /path/to/spritesheet.png
+```
+
+The installer accepts PNG or WebP sprite sheets. A prepared atlas has six 64 × 70 frames per row, with rows for waiting, working, and review. The installer can also extract those states from the 1536 × 1872 and 1536 × 2288 pet formats. Installed pets live in `~/.config/t3-loupe/pets/`.
+
 ## Pair your T3 machines
 
-T3 Loupe needs one read-only session per T3 machine. The panel, `doctor` and this README write commands as `t3-loupe …`; the [quick start](#quick-start) puts that command on your `PATH`.
+T3 Loupe uses one session per T3 machine. The panel, `doctor` and this README write commands as `t3-loupe …`. The [quick start](#quick-start) puts that command on your `PATH`.
 
 ```sh
 t3-loupe pair-local                                                      # the T3 running on this machine
@@ -61,6 +74,8 @@ t3-loupe doctor                                                          # check
 - **`pair-ssh`** does the same on a remote Linux machine. It runs one fixed command there, once, whether T3 runs as the desktop app or as `t3 serve`. Without `--url` it uses an SSH forward you already have; T3 Loupe never opens tunnels itself. With an HTTPS `--url`, SSH is only used to pair, and T3 Loupe connects to that address directly.
 - **`pair`** is for any other machine, including macOS. `--url` is the server's address; copy a pairing link from that T3's **Settings → Connections** and paste it when asked. Input is hidden; don't paste tokens into command arguments or chat.
 - Every pairing command takes `--label NAME` for the name shown in the panel. Up to 12 machines can be paired.
+
+To decide command requests in the widget, add `--allow-command-approvals` to the pairing command for that machine. This requests T3’s `orchestration:operate` scope in addition to read access. T3 uses this scope for other operations too, including sending messages. Click Clawd or a command alert to open the approval line. Press **Y** to approve once or **N** to decline. If the command spans multiple lines or is shortened, **Y** opens its full text first. Use **←/→** to switch between pending requests. The same decisions are available in **Needs you**. Requests whose full command cannot be displayed can be reviewed in T3.
 
 Sessions last 30 days, and T3 doesn't issue refresh tokens. T3 Loupe warns you three days before a session expires; re-pair the same way. To drop a machine, run `t3-loupe forget --id <prefix>`, then revoke its session in that machine's T3 → Settings → Connections.
 
@@ -112,6 +127,7 @@ Set these with `omarchy bar set dazed-16.t3-loupe-clawdius <key> <value>`. Move 
 |---|---|---|
 | `display` | `crab` for the island, `label` for Loupe’s original label and ring, `ring` for the ring alone, or `ring-count` for the ring and active count | `crab` |
 | `animationPack` | `classic`, `myclawd`, or `clawd-400`. Download the optional packs before selecting them | `classic` |
+| `barCompanions` | `playing` shows DJ Clawd, the song and artist during Spotify playback. `always` includes paused tracks, and `off` hides the item. Select it to open Music | `off` |
 | `reduceMotion` | `true` stops the spin, pulse and crab poses | `false` |
 | `presentation` | `centered`: two-pane floating window · `dropdown`: compact panel under the bar | `centered` |
 | `panelWidth` | `420` – `900` (dropdown width) | `540` |
@@ -119,6 +135,21 @@ Set these with `omarchy bar set dazed-16.t3-loupe-clawdius <key> <value>`. Move 
 The `crab` display uses Clawdius's pixel crab and island. Hover over the crab or the clock to open the island. Move off the bar and island to dismiss it, or click the crab to pin it. Home shows the most pressing T3 thread, a rail of other threads, and the current provider's usage limits. The crab types during tool work, thinks between steps, waves for input, celebrates finished runs, and sleeps when a provider is out of usage. The island's thread and stats views cover your paired machines. The arrow in the header opens the full Loupe panel.
 
 See [Animation packs](#animation-packs) for setup and artwork terms.
+
+### Separate Clawd Music widget
+
+Clawd Music puts a larger DJ and the current Spotify track in their own bar slot. Drag the body to move it, drag the edge grip to resize it, and scroll to adjust Spotify volume. Right-click to show just the DJ or restore the track. Click to open Music. Collapse and width are saved in the bar configuration.
+
+The equalizer uses CAVA to follow the default PipeWire playback output while Spotify is playing. It uses the active Omarchy theme's accent and rests when playback pauses or Reduce Motion is enabled.
+
+```sh
+~/.config/omarchy/plugins/dazed-16.t3-loupe-clawdius/bin/install-music-widget
+omarchy-shell shell rescanPlugins
+omarchy bar put dazed-16.clawd-music --section centerEnd --after dazed-16.t3-loupe-clawdius
+omarchy bar set dazed-16.t3-loupe-clawdius barCompanions off
+```
+
+Clawd Music shares its artwork and Music panel with the T3 Loupe with Clawdius plugin. Its bar settings include **Track label width**, **Show only DJ Clawd**, and **Show Clawd Music**, which can show the widget only during playback.
 
 Alerts slide out of the bar or appear at the top of the open island. Click an alert to select its thread or click × to dismiss it. The same notification preferences apply in every display. If the bar can't show an alert, Loupe sends a desktop notification.
 
@@ -144,6 +175,8 @@ These settings live in `~/.config/t3-loupe/settings.json`. The file is optional 
 | `timerSound` | `true` | Play a chime when a countdown or alarm ends |
 | `node` | `node` on the shell's `PATH` | Full path to a Node binary, from `which node` |
 | `presentation` | unset | `centered` or `dropdown`. If set, it wins over the bar setting |
+| `agentPets` | installed pets | Pet IDs selected in **Agents → Pets** |
+| `musicArtwork` | `true` | Fetch the current cover from Spotify’s image CDN when Music is open |
 | `textSize` | `0` | `0`, `2`, `4` or `6` pixels on top of the shell's type scale |
 | `demo` | `false` | `true` for the demo feed, `"offline"` for expired pairings and no threads |
 
@@ -192,18 +225,18 @@ Still stuck? [Open an issue](https://github.com/dazed-16/t3-loupe-clawdius/issue
 
 ## Security and privacy
 
-- **Read-only.** Each session is narrowed to T3's `orchestration:read` scope. T3 Loupe can't send messages, approve, decline, interrupt or change anything.
+- **Read-only by default.** Pairing with `--allow-command-approvals` adds T3's `orchestration:operate` scope. The widget uses it for one-time decisions on pending command requests.
 - **Sessions stay in one file,** `~/.config/t3-loupe/connections.json`, owner-only inside a private folder. They never reach the shell's QML or IPC, and the one-time pairing credential is never stored.
 - **HTTPS or loopback only.** Plain HTTP is accepted only on `127.x.x.x` and `[::1]` (your local T3 or an SSH forward). Redirects are never followed, and each machine's identity is pinned and checked before its session is sent.
 - **Generic notifications by default.** Omarchy's notification service passes notification text to a command as an argument, which other accounts on the machine can see, so titles stay in the panel unless you turn on `"details"`.
-- **Know what read scope reaches.** In T3, `orchestration:read` can also read any file the server's account can read. T3 Loupe only calls the descriptor, session, socket-ticket, shell and thread-stream endpoints.
+- **Know what read scope reaches.** In T3, `orchestration:read` can also read any file the server's account can read. Loupe uses the descriptor, session, socket-ticket, shell and thread-stream endpoints for monitoring.
 
 [`SECURITY.md`](SECURITY.md) has the full model and how to report a vulnerability.
 
 ## Limitations
 
 - **No deep link into a thread.** T3 can't yet be told to open a specific thread from outside. `o` brings the T3 window forward through Hyprland by its window class, and only for T3 on this machine.
-- **Read-only.** Answering approvals from the panel would need T3's much wider `orchestration:operate` scope, which also allows sending messages. That is deliberately not included.
+- **Command approvals.** Approve once and Decline require a live websocket connection. Questions, non-command requests, and standing approvals can be handled in T3.
 - **Usage gauges only where T3 has data.** Providers that don't report usage windows show only a status dot.
 
 ## For developers

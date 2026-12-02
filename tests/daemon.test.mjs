@@ -19,6 +19,7 @@ const { checkEndpoint, requestJson } = await import(D + "http.ts");
 const { EnvironmentConnection } = await import(D + "connection.ts");
 const { assertOwnListener, listenerUids } = await import(D + "listener.ts");
 const { extractCredential } = await import(D + "pairing.ts");
+const { fetchSpotifyArtwork, isSpotifyArtworkUrl } = await import(D + "spotify-art.ts");
 
 const iso = (msAgo) => new Date(Date.now() - msAgo).toISOString();
 function thread(id, extra = {}) {
@@ -234,6 +235,7 @@ test("transitions: silent until synchronized, then one notice per change", () =>
   const n = d.diff(input, "Mac", true);
   assert.equal(n.length, 1);
   assert.equal(n[0].kind, "needs_input");
+  assert.equal(n[0].pendingKind, "command");
   assert.match(n[0].title, /wants to run a command/);
   assert.deepEqual(d.diff(input, "Mac", true), [], "no repeat while unchanged");
 });
@@ -429,6 +431,71 @@ function waitFor(predicate, timeout = 4000) {
   });
 }
 
+test("command decisions use the matching full command and T3's one-time RPC", async (context) => {
+  const fake = new FakeT3({ scopes: ["orchestration:read", "orchestration:operate"] });
+  const matchingRef = { driver: "codex", nativeId: "native-command" };
+  const request = (id, kind = "command") => ({ id, kind, status: "pending", responseCapability: { type: "live" } });
+  const approval = (id, nativeItemRef = matchingRef) => ({ id: "item-" + id, type: "approval_request", requestKind: "command",
+    requestId: id, nativeItemRef, providerTurnId: "turn-1", prompt: "Provider explanation" });
+  function command(input) {
+    return { id: "cmd", type: "command_execution", status: "running", nativeItemRef: matchingRef, providerTurnId: "turn-1", input };
+  }
+  const displayCommand = "printf '%s\\n' 'two  spaces'";
+  fake.projection = () => ({
+    runtimeRequests: [request("r1"), request("r2"), request("r3", "user_input")],
+    turnItems: [command(displayCommand), approval("r1"), approval("r2", { ...matchingRef, nativeId: "other" }), approval("r3")],
+  });
+  const url = await fake.listen();
+  const conn = new EnvironmentConnection({ environmentId: "env-1", label: "Test", token: "tok", url, expiresAt: Date.now() / 1000 + 86400 });
+  context.after(async () => { conn.stop(); await fake.close(); });
+  let detail;
+  conn.onDetail = (_thread, next) => { detail = next; };
+  conn.start();
+  await waitFor(() => conn.state === "live");
+  assert.equal(conn.view().canApproveCommands, true);
+  conn.requestDetail("thread-1", 500);
+  await waitFor(() => detail?.pending.length === 3);
+  assert.equal(detail.pending[0].prompt, displayCommand);
+  assert.deepEqual(detail.pending[0].commandDecisions, ["accept", "decline"]);
+  assert.deepEqual(detail.pending[1].commandDecisions, ["decline"]);
+  assert.equal(detail.pending[2].commandDecisions, undefined);
+  await assert.rejects(conn.respondToCommand("thread-1", "r2", "accept"), /approval_unavailable/);
+  await assert.rejects(conn.respondToCommand("thread-1", "r3", "accept"), /approval_unavailable/);
+  await assert.rejects(conn.respondToCommand("thread-2", "r1", "accept"), /approval_unavailable/);
+  await assert.rejects(conn.respondToCommand("thread-1", "r1", "acceptForSession"), /approval_unavailable/);
+
+  await assert.rejects(conn.respondToCommand("thread-1", "r1", "accept", "Changed command"), /approval_changed/);
+  const deciding = conn.respondToCommand("thread-1", "r1", "accept", displayCommand);
+  await assert.rejects(conn.respondToCommand("thread-1", "r1", "accept", displayCommand), /already_submitting/);
+  await waitFor(() => fake.subscriptions.some((s) => s.tag === "orchestration.dispatchCommand"));
+  const response = fake.subscriptions.find((s) => s.tag === "orchestration.dispatchCommand");
+  assert.match(response.payload.commandId, /^[a-f0-9-]{36}$/);
+  assert.deepEqual(response.payload, { type: "runtime-request.respond", commandId: response.payload.commandId,
+    threadId: "thread-1", requestId: "r1", decision: "accept" });
+  fake.send(response.socket, { _tag: "Exit", requestId: response.id, exit: { _tag: "Success", value: { sequence: 2 } } });
+  await deciding;
+});
+
+test("Spotify artwork rejects arbitrary hosts, redirects, formats, and oversized images", async (context) => {
+  const url = "https://i.scdn.co/image/ab67616d0000b2731ebcf12dd60401e8140d9262";
+  const signal = new AbortController().signal;
+  assert.equal(isSpotifyArtworkUrl(url), true);
+  assert.equal(isSpotifyArtworkUrl(url.replace("i.scdn.co", "i.scdn.co.example.org")), false);
+  assert.equal(isSpotifyArtworkUrl(url.replace("https:", "http:")), false);
+  assert.equal(isSpotifyArtworkUrl(url + "?query=1"), false);
+  const fetch = context.mock.method(globalThis, "fetch", async () =>
+    new Response("abc", { headers: { "content-type": "image/jpeg" } }));
+  assert.equal(await fetchSpotifyArtwork("file:///etc/passwd", signal), "");
+  assert.equal(fetch.mock.callCount(), 0);
+  assert.equal(await fetchSpotifyArtwork(url, signal), "data:image/jpeg;base64,YWJj");
+  assert.equal(fetch.mock.calls[0].arguments[1].redirect, "error");
+  fetch.mock.mockImplementation(async () => new Response("<svg/>", { headers: { "content-type": "image/svg+xml" } }));
+  assert.equal(await fetchSpotifyArtwork(url, signal), "");
+  fetch.mock.mockImplementation(async () =>
+    new Response(Buffer.alloc(512 * 1024 + 1), { headers: { "content-type": "image/jpeg" } }));
+  assert.equal(await fetchSpotifyArtwork(url, signal), "");
+});
+
 test("connection: snapshot → live, acks every chunk, applies deltas, resumes after a drop", async () => {
   const fake = new FakeT3({ snapshot: { schemaVersion: 2, snapshotSequence: 10, projects: [{ id: "p1", title: "Proj" }], threads: [thread("t1", { activityRunStatus: "running" })], archivedThreads: [] } });
   const url = await fake.listen();
@@ -438,6 +505,8 @@ test("connection: snapshot → live, acks every chunk, applies deltas, resumes a
   conn.start();
   try {
     await waitFor(() => conn.state === "live");
+    assert.equal(conn.view().canApproveCommands, false);
+    await assert.rejects(conn.respondToCommand("t1", "anything", "accept"), /approval_unavailable/);
     assert.equal(conn.view().rows.length, 1);
     const shell = fake.subscriptions.find((s) => s.tag === "orchestration.subscribeShell");
     assert.equal(shell.payload.requestCompletionMarker, true);

@@ -13,6 +13,7 @@ Column {
 
   property var row: ({})
   property var detail: null
+  property var service: null
   property var colors: ({})
   property double now: Date.now()
   property bool paneMode: false
@@ -109,6 +110,7 @@ Column {
   Repeater {
     model: root.lead && root.detail ? root.detail.pending : []
     Rectangle {
+      id: requestCard
       required property var modelData
       required property int index
       width: root.width
@@ -205,10 +207,8 @@ Column {
           }
         }
 
-        // What T3 will offer, as a sentence: set apart with dots they read as buttons, and Loupe
-        // has none to press.
         Text {
-          visible: modelData.options.length > 0
+          visible: !commandActions.canRespond && modelData.options.length > 0
           width: parent.width
           text: Store.choicesSentence(modelData.options)
           textFormat: Text.PlainText
@@ -219,8 +219,23 @@ Column {
         }
 
         NextStep {
+          visible: !commandActions.canRespond
           width: parent.width
-          step: modelData.kind === "user_input" ? "Answer in T3: Loupe only shows the question" : "Decide in T3: Loupe only shows the request"
+          step: modelData.kind === "user_input" ? "Answer in T3: Loupe only shows the question"
+            : commandActions.decisions.length && commandActions.environment && !commandActions.environment.canApproveCommands
+              ? qsTr("Pair with command approvals enabled to decide here") : "Decide in T3: Loupe only shows the request"
+        }
+
+        CommandApprovalActions {
+          id: commandActions
+          width: parent.width
+          service: root.service
+          row: root.row
+          request: requestCard.modelData
+          foreground: root.colors.text
+          accent: root.colors.accent
+          muted: root.colors.textFaint
+          fontFamily: root.fontFamily
         }
         // The keys for it, once, under the last request.
         ThreadActions {
