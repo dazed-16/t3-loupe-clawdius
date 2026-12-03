@@ -11,7 +11,9 @@ const SHOW_SUBAGENTS = 12;
 const SHOW_PENDING = 3;
 // Records kept per kind. Real threads hold a handful; this bounds what a misbehaving server can add.
 const KEEP_RECORDS = 64;
-const COMMAND_DISPLAY_LIMIT = 1200;
+// Approve is offered only for a command shown whole. Codex's multi-line scripts reach a few
+// thousand characters, and every view scrolls or hands off to one that does.
+const COMMAND_DISPLAY_LIMIT = 8000;
 const commandDecisions = ["accept", "decline"] as const;
 export type CommandDecision = typeof commandDecisions[number];
 
@@ -147,7 +149,7 @@ export class ThreadWatch {
     const slim: Record<string, any> = {
       id: raw.id, type: raw.type, status: raw.status, title: raw.title, toolSurface: raw.toolSurface,
       toolName: typeof raw.toolName === "string" ? raw.toolName.slice(0, 120) : undefined,
-      input: typeof raw.input === "string" ? raw.input.slice(0, 2000) : undefined,
+      input: typeof raw.input === "string" ? raw.input.slice(0, COMMAND_DISPLAY_LIMIT + 1) : undefined,
       nativeToolId: validId(raw.nativeItemRef?.nativeId) ? raw.nativeItemRef.nativeId : "",
       nativeDriver: clean(raw.nativeItemRef?.driver, 40),
       fileName: raw.fileName, pattern: raw.pattern, patterns: raw.patterns, outcome: raw.outcome,

@@ -292,6 +292,29 @@ test("thread watch: activity trail, pending command text, context, sequence dedu
   assert.equal(d.pending.length, 0);
 });
 
+test("thread watch: a long command can still be approved when it arrives whole", () => {
+  const ref = { driver: "codex", nativeId: "exec-1" };
+  const watch = (input) => {
+    const w = new ThreadWatch();
+    w.apply({ kind: "snapshot", snapshotSequence: 1, projection: {
+      turnItems: [
+        { id: "cmd", ordinal: 1, type: "command_execution", status: "running", providerTurnId: "turn-1", nativeItemRef: ref, input },
+        { id: "item-r1", ordinal: 2, type: "approval_request", status: "pending", requestId: "r1", requestKind: "command", providerTurnId: "turn-1", nativeItemRef: ref, prompt: "Codex wants to run a script" },
+      ],
+      runtimeRequests: [{ id: "r1", kind: "command", status: "pending", responseCapability: { type: "live" }, createdAt: iso(500) }],
+      runs: [], providerThreads: [], subagents: [],
+    } });
+    return w.detail().pending[0];
+  };
+  // Codex's multi-line scripts run to a few thousand characters (4,595 seen in a real request).
+  const script = "/usr/bin/bash -lc 'python3 - <<\"PY\"\n" + "print(\"step\")\n".repeat(330) + "PY'";
+  assert.ok(script.length > 4500);
+  assert.deepEqual(watch(script).commandDecisions, ["accept", "decline"]);
+  assert.equal(watch(script).prompt, script);
+  // Past the cap the command can't be shown whole, so only Decline is offered.
+  assert.deepEqual(watch("x".repeat(20_000)).commandDecisions, ["decline"]);
+});
+
 test("thread watch: pending requests are capped and counted, and every record kind is bounded", () => {
   const w = new ThreadWatch();
   const requests = Array.from({ length: 50 }, (_, i) => ({ id: "r" + i, kind: "command", status: "pending", createdAt: iso(1000) }));
