@@ -41,6 +41,7 @@ Item {
 
   property var settings: ({})
   property var approvals: ({})
+  property var retries: ({})
   property string artworkKey: ""
   property string artworkData: ""
   property double artworkRequestedAt: 0
@@ -171,6 +172,9 @@ Item {
       var key = approvalKey(msg.envId, msg.threadId, msg.requestId)
       if (approvals[key] && approvals[key].state === "sending")
         putApproval(key, msg.ok === true ? "sent" : "error")
+    } else if (msg.type === "retryRun") {
+      var retry = retries[msg.envId + ":" + msg.threadId]
+      if (retry && retry.runId === msg.runId && retry.state === "sending") putRetry(msg.envId + ":" + msg.threadId, msg.runId, msg.ok === true ? "sent" : "error")
     } else if (msg.type === "spotifyArtwork" && msg.url === artworkKey) {
       artworkData = typeof msg.data === "string" ? msg.data : ""
     } else if (msg.type === "detail") {
@@ -211,6 +215,30 @@ Item {
     var sent = send({ cmd: "commandApproval", envId: row.envId, threadId: row.id,
       requestId: requestId, decision: decision, reviewedCommand: reviewedCommand })
     putApproval(approvalKey(row.envId, row.id, requestId), sent ? "sending" : "error")
+  }
+  // Retrying a failed thread: "" (not offered: not failed, a provider's own subagent, or no operate access),
+  // "ready", "sending", "sent" or "error". Keyed by run, so a retry that fails again offers a new one.
+  function putRetry(key, runId, state) {
+    var next = {}
+    var keys = Object.keys(retries).filter(function(k) { return k !== key })
+    for (var k of keys.slice(-31)) next[k] = retries[k]
+    next[key] = { runId: runId, state: state, at: Date.now() }
+    retries = next
+  }
+  function retryState(row) {
+    if (!row || row.state !== "failed" || row.nativeSubagent || !row.runId) return ""
+    var env = environment(row.envId)
+    if (!env || env.canApproveCommands !== true) return ""
+    var result = retries[row.envId + ":" + row.id]
+    if (!result || result.runId !== row.runId) return "ready"
+    if (result.state === "sending" && now - result.at > 18000) return "error"
+    return result.state
+  }
+  function retryRun(row) {
+    var state = retryState(row)
+    if (state !== "ready" && state !== "error") return
+    var sent = send({ cmd: "retryRun", envId: row.envId, threadId: row.id, runId: row.runId })
+    putRetry(row.envId + ":" + row.id, row.runId, sent ? "sending" : "error")
   }
   function requestArtwork(url) {
     if (!url || !/^https:\/\/i\.scdn\.co\/image\/[a-f0-9]{32,64}$/i.test(url)) return

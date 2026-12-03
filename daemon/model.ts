@@ -76,6 +76,10 @@ export interface Row {
   pr: PullRequest | null;
   prCount: number;
   errorClass: string;
+  /** The latest run, which a retry continues. */
+  runId: string;
+  /** A provider's own subagent (T3 takes no messages for it), unlike a child T3 delegated. */
+  nativeSubagent: boolean;
   error: string;
   usageResetAt: number | null;
   childCount: number;
@@ -228,6 +232,8 @@ export function toRow(envId: string, t: Record<string, any>, projects: Map<strin
     pr,
     prCount: count,
     errorClass: clean(t.lastErrorClass, 24),
+    runId: idOf(t.latestRunId),
+    nativeSubagent: isSubagent && t.creationSource === "provider",
     error: state === "failed" || state === "limited" ? cleanBlock(t.lastError, 240) : "",
     usageResetAt: ms(t.usageLimitResetAt) ?? ms(t.limitRecovery?.resetAt),
     childCount: 0,

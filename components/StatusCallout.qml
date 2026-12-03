@@ -13,6 +13,7 @@ Rectangle {
   // The thread, for the actions the block ends with, and how copying its title just ended.
   property var row: null
   property string copyState: ""
+  property string retryState: ""
   // Offer copy and PR beside "open T3" (the dropdown's expanded card has its own buttons for them).
   property bool secondary: true
 
@@ -125,6 +126,7 @@ Rectangle {
       fontFamily: root.fontFamily
       monoFamily: root.monoFamily
       copyState: root.copyState
+      retryState: root.retryState
       secondary: root.secondary
       onActionRequested: function(action) { root.actionRequested(action) }
     }

@@ -113,6 +113,12 @@ class Daemon {
       const conn = this.connections.get(envId);
       if (!conn) reply(false);
       else void conn.respondToCommand(threadId, requestId, decision, reviewedCommand).then(() => reply(true), () => reply(false));
+    } else if (cmd?.cmd === "retryRun" && validId(cmd.envId) && validId(cmd.threadId) && validId(cmd.runId)) {
+      const { envId, threadId, runId } = cmd;
+      const reply = (ok: boolean) => write({ type: "retryRun", envId, threadId, runId, ok });
+      const conn = this.connections.get(envId);
+      if (!conn) reply(false);
+      else void conn.retryRun(threadId, runId).then(() => reply(true), () => reply(false));
     } else if (cmd?.cmd === "spotifyArtwork" && isSpotifyArtworkUrl(cmd.url)) {
       this.artworkRequest?.abort();
       const request = new AbortController();

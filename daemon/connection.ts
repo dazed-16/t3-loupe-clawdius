@@ -49,6 +49,10 @@ const WATCH_LINGER = 20_000;
 const POLL_INTERVAL = 15_000;
 const SESSION_RECHECK = 6 * 3600_000;
 const BACKOFF_MAX = 60_000;
+// T3's own continuation prompts (ProviderTurnStartService, RestartContinuation): a failed run may
+// have left a command half done, so a fresh turn is told so before it repeats anything.
+const RESUME_TEXT = "Continue where you left off.";
+const RETRY_TEXT = "Continue where you left off. Your last turn was cut short, so a command or other action it started may have finished or may still be running. Before you repeat one that changes state, confirm it did not take effect and is not still running; if you cannot tell, say so instead of repeating it.";
 
 interface WatchSlot {
   watch: ThreadWatch;
@@ -70,6 +74,7 @@ export class EnvironmentConnection {
   private sessionCheckedAt = 0;
   private approvalScope = false;
   private submittingApprovals = new Set<string>();
+  private retrying = new Set<string>();
   private providers: ProviderView[] = [];
   private rows: Row[] = [];
   private hasData = false;
@@ -436,6 +441,31 @@ export class EnvironmentConnection {
       });
     } finally {
       this.submittingApprovals.delete(key);
+    }
+  }
+
+  /**
+   * Starts a failed thread again, the way T3's own client does: a run stopped by a usage limit
+   * resumes where it left off; any other failure gets a new turn that knows the last one was cut short.
+   */
+  async retryRun(threadId: string, runId: string) {
+    const socket = this.socket;
+    if (!socket || !this.canApproveCommands) throw new Failure("retry_unavailable");
+    const row = this.rows.find((r) => r.id === threadId);
+    if (!row || row.state !== "failed" || row.nativeSubagent || !row.runId || row.runId !== runId) throw new Failure("retry_unavailable");
+    if (this.retrying.has(threadId)) throw new Failure("already_submitting");
+    this.retrying.add(threadId);
+    try {
+      const commandId = randomUUID();
+      const limited = row.errorClass === "usage_limit";
+      await socket.call("orchestration.dispatchCommand", {
+        type: "message.dispatch", commandId, threadId, messageId: commandId,
+        text: limited ? RESUME_TEXT : RETRY_TEXT, attachments: [], dispatchMode: { type: "start_immediately" },
+        createdBy: "user", creationSource: "web",
+        ...(limited ? { manualContinuationOfRunId: runId } : {}),
+      });
+    } finally {
+      this.retrying.delete(threadId);
     }
   }
 

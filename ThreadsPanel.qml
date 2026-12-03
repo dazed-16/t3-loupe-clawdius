@@ -379,6 +379,8 @@ Item {
       root.closeRequested()
     } else if (action === "pr" && row.pr && row.pr.url) {
       Qt.openUrlExternally(row.pr.url)
+    } else if (action === "retry") {
+      if (service) service.retryRun(row)
     } else if (action === "copy") {
       root.copy("title:" + row.key, row.title)
     }
@@ -436,9 +438,9 @@ Item {
       else if (t === "r" && root.service) root.service.refresh()
       else if (t === "o") root.act(root.currentThread, "focus")
       else if ((t === "d" || t === "u") && detailPane.item) detailPane.item.page(t === "d" ? 1 : -1)
-      else if (t === "c" || t === "t" || t === "p") {
+      else if (t === "c" || t === "t" || t === "p" || t === "R") {
         var target = root.centered ? root.selectedRow : (root.cursor >= 0 && !root.visible_[root.cursor].kind ? root.visible_[root.cursor] : null)
-        if (target) root.act(target, t === "p" ? "pr" : t === "c" ? "quickChat" : "copy")
+        if (target) root.act(target, t === "p" ? "pr" : t === "c" ? "quickChat" : t === "R" ? "retry" : "copy")
       }
       else if (t === "g") {
         for (var i = 0; i < root.visible_.length; i++) if (!root.visible_[i].kind && Store.ATTENTION[root.visible_[i].state]) { root.cursor = i; root.ensureVisible(i); break }

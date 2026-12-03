@@ -14,7 +14,7 @@ function row(partial: Partial<Row> & Pick<Row, "id" | "envId" | "title" | "state
     provider: "claudeAgent", model: "claude-opus-5-5", mode: "full-access", plan: false, rawStatus: "completed",
     pendingKind: "", pendingSince: null, activeSince: null, lastRunMs: null, completedAt: null, createdAt: null, updatedAt: Date.now(),
     unread: false, pinned: false, settled: false, snoozedUntil: null,
-    background: { subagents: 0, commands: 0, monitors: 0, other: 0 }, pr: null, prCount: 0, errorClass: "", error: "",
+    background: { subagents: 0, commands: 0, monitors: 0, other: 0 }, pr: null, prCount: 0, errorClass: "", error: "", runId: `run-${partial.id}`, nativeSubagent: false,
     usageResetAt: null, childCount: 0, activeChildren: 0, activity: [], ...partial,
   };
 }
@@ -159,6 +159,8 @@ export function runDemo(write: (m: Record<string, unknown>) => void, mode: DemoM
       } else if (cmd.cmd === "commandApproval") {
         // Nothing runs in the demo; confirm the decision the way T3 would.
         setTimeout(() => write({ type: "commandApproval", envId: cmd.envId, threadId: cmd.threadId, requestId: cmd.requestId, ok: true }), 600);
+      } else if (cmd.cmd === "retryRun") {
+        setTimeout(() => write({ type: "retryRun", envId: cmd.envId, threadId: cmd.threadId, runId: cmd.runId, ok: true }), 600);
       }
     } catch {}
   });

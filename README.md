@@ -101,6 +101,7 @@ Sessions last 30 days, and T3 doesn't issue refresh tokens. T3 Loupe warns you t
 | `c` | open AI Hub Quick Chat for the selected thread |
 | `t` | copy the selected thread's title |
 | `r` | reconnect |
+| `Shift+R` | retry the selected failed thread: a usage-limit stop resumes where it left off, any other failure starts a new turn told the last one was cut short. Needs a pairing with operate access, like command approvals |
 | `Tab` / `Shift+Tab` | next / previous bar panel |
 | `Esc` | close |
 

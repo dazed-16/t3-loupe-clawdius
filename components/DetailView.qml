@@ -93,6 +93,7 @@ Column {
     callout: root.lead ? root.callout : null
     row: root.row
     copyState: root.copyState
+    retryState: root.service && typeof root.service.retryState === "function" && root.row && root.row.key ? root.service.retryState(root.row) : ""
     secondary: root.paneMode
     colors: root.colors
     fontFamily: root.fontFamily

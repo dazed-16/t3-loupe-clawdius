@@ -15,6 +15,8 @@ Item {
   property string monoFamily: "monospace"
   // How copying this thread's title just ended: "" | "ok" | "failed". Shown on the copy action.
   property string copyState: ""
+  // Retrying a failed run: "" (not offered) | "ready" | "sending" | "sent" | "error" (Service.retryState).
+  property string retryState: ""
   // The dropdown's expanded card has buttons for these actions.
   property bool secondary: true
   // The space the line keeps before the edge of what it sits in.
@@ -31,6 +33,15 @@ Item {
   component Keys: Row {
     property bool short: false
     spacing: Style.space(16)
+    // A failure's own fix comes first: it starts the thread again here, without opening T3.
+    KeyAction {
+      visible: root.retryState !== ""
+      key: "R"; text: "retry"
+      colors: root.colors; fontFamily: root.fontFamily; monoFamily: root.monoFamily
+      feedback: root.retryState === "sending" ? "retrying…" : root.retryState === "sent" ? "✓ retried" : root.retryState === "error" ? "retry failed" : ""
+      feedbackInk: root.retryState === "error" ? root.colors.attentionInk : root.colors.text
+      onClicked: root.actionRequested("retry")
+    }
     KeyAction {
       key: "o"; text: parent.short ? "T3 app" : "open T3 app"
       colors: root.colors; fontFamily: root.fontFamily; monoFamily: root.monoFamily

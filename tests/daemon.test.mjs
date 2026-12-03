@@ -479,6 +479,55 @@ test("command decisions use the matching full command and T3's one-time RPC", as
   await deciding;
 });
 
+test("retry continues a failed run through T3's own message command", async (context) => {
+  const failed = (id, extra) => thread(id, { status: "failed", lastErrorClass: "provider_error", lastError: "boom", latestRunId: "run-" + id, ...extra });
+  const fake = new FakeT3({ scopes: ["orchestration:read", "orchestration:operate"], snapshot: { schemaVersion: 2, snapshotSequence: 10, projects: [{ id: "p1", title: "Proj" }], archivedThreads: [], threads: [
+    failed("t1"),
+    failed("t2", { lastErrorClass: "usage_limit", usageLimitResetAt: iso(60_000) }),
+    failed("t3", { creationSource: "provider", lineage: { parentThreadId: "t1", relationshipToParent: "subagent", rootThreadId: "t1" } }),
+    failed("t5", { creationSource: "mcp", lineage: { parentThreadId: "t1", relationshipToParent: "subagent", rootThreadId: "t1" } }),
+    thread("t4", { latestRunId: "run-t4" }),
+  ] } });
+  const url = await fake.listen();
+  const conn = new EnvironmentConnection({ environmentId: "env-1", label: "Test", token: "tok", url, expiresAt: Date.now() / 1000 + 86400 });
+  context.after(async () => { conn.stop(); await fake.close(); });
+  conn.start();
+  await waitFor(() => conn.state === "live" && conn.view().rows.length >= 3);
+  assert.equal(conn.view().rows.find((r) => r.id === "t1").runId, "run-t1");
+  await assert.rejects(conn.retryRun("t4", "run-t4"), /retry_unavailable/);
+  await assert.rejects(conn.retryRun("t1", "run-older"), /retry_unavailable/);
+  await assert.rejects(conn.retryRun("t3", "run-t3"), /retry_unavailable/);
+  const dispatched = () => fake.subscriptions.filter((s) => s.tag === "orchestration.dispatchCommand");
+  const answer = (call) => fake.send(call.socket, { _tag: "Exit", requestId: call.id, exit: { _tag: "Success", value: { sequence: 11 } } });
+
+  const retrying = conn.retryRun("t1", "run-t1");
+  await assert.rejects(conn.retryRun("t1", "run-t1"), /already_submitting/);
+  await waitFor(() => dispatched().length === 1);
+  const fresh = dispatched()[0];
+  assert.match(fresh.payload.commandId, /^[a-f0-9-]{36}$/);
+  assert.deepEqual(fresh.payload, { type: "message.dispatch", commandId: fresh.payload.commandId, threadId: "t1",
+    messageId: fresh.payload.commandId, text: fresh.payload.text, attachments: [], dispatchMode: { type: "start_immediately" },
+    createdBy: "user", creationSource: "web" });
+  assert.match(fresh.payload.text, /^Continue where you left off\. Your last turn was cut short/);
+  answer(fresh);
+  await retrying;
+
+  const resuming = conn.retryRun("t2", "run-t2");
+  await waitFor(() => dispatched().length === 2);
+  const resume = dispatched()[1];
+  assert.equal(resume.payload.manualContinuationOfRunId, "run-t2");
+  assert.equal(resume.payload.text, "Continue where you left off.");
+  answer(resume);
+  await resuming;
+
+  // A child T3 delegated is a thread of its own and takes messages; a provider's own subagent does not.
+  const delegated = conn.retryRun("t5", "run-t5");
+  await waitFor(() => dispatched().length === 3);
+  assert.equal(dispatched()[2].payload.threadId, "t5");
+  answer(dispatched()[2]);
+  await delegated;
+});
+
 test("Spotify artwork rejects arbitrary hosts, redirects, formats, and oversized images", async (context) => {
   const url = "https://i.scdn.co/image/ab67616d0000b2731ebcf12dd60401e8140d9262";
   const signal = new AbortController().signal;

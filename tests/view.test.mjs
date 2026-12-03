@@ -185,6 +185,7 @@ test("failures are labelled by their real cause, not T3's catch-all class", () =
   assert.equal(cause("Provider stream closed unexpectedly (502 from upstream) after 41 tool calls.").key, "provider");
   assert.equal(cause("Sign-out", "permission_error").key, "auth");
   assert.equal(cause("socket hang up", "transport_error").key, "transport");
+  assert.equal(cause("Killed: out of memory", "transport_error").label, "out of memory");
   assert.equal(cause("Usage limit reached", "usage_limit", "limited").key, "limit");
   assert.equal(cause("", "").label, "");
   for (const c of [cause("x"), cause("401"), cause("x", "")]) assert.ok(c.next.length > 0 && c.icon && c.headline, JSON.stringify(c));
