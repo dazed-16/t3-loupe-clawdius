@@ -57,7 +57,7 @@ const subagentId = (n) => "thread:provider:claudeAgent:native-thread:provider-th
 
 test("shell store: ids must be plausible, and threads and projects are capped", () => {
   const s = new ShellStore();
-  const huge = "x".repeat(300);
+  const huge = "x".repeat(1100);
   s.apply({ kind: "snapshot", snapshot: { schemaVersion: 2, snapshotSequence: 1, projects: [{ id: "p1" }, { id: huge }, { id: "<b>" }],
     threads: [thread("t1"), thread(huge), thread("bad id"), thread(subagentId("a"))] } });
   assert.deepEqual([...s.threads.keys()], ["t1", subagentId("a")], "real long ids are kept whole; oversized or odd ones are dropped");
@@ -262,14 +262,16 @@ test("transitions: PR merged and checks failing", () => {
 // ---------- thread watch ----------
 
 test("thread watch: activity trail, pending command text, context, sequence dedupe", () => {
+  // T3 nests the run, turn and provider ids in Claude's request ids, so they run past 300 characters.
+  const r1 = "runtime-request:provider:claudeAgent:provider-turn:provider-turn%3Aprovider%3AclaudeAgent%3Anative-turn%3Aturn%253Arun-attempt%253Arun%253Arun%25253Athread%25253A4482a2d6-845a-4e30-83c5-a619dd873751%25253Aordinal%25253A2%253Aattempt%253A1:native-request:toolu_011QzmoPYY7sXnXtfXqFuiyT:0aa5e483-48d8-47e6-a338-2961d4d14540";
   const w = new ThreadWatch();
   w.apply({ kind: "snapshot", snapshotSequence: 3, projection: {
     turnItems: [
       { id: "i1", ordinal: 1, type: "reasoning", status: "completed", updatedAt: iso(3000) },
       { id: "i2", ordinal: 2, type: "command_execution", status: "running", input: "rm -rf build && make", updatedAt: iso(1000) },
-      { id: "i3", ordinal: 3, type: "approval_request", status: "pending", requestId: "r1", requestKind: "command", options: [{ label: "Allow" }, { label: "Decline" }], updatedAt: iso(500) },
+      { id: "turn-item:" + r1, ordinal: 3, type: "approval_request", status: "pending", requestId: r1, requestKind: "command", options: [{ label: "Allow" }, { label: "Decline" }], updatedAt: iso(500) },
     ],
-    runtimeRequests: [{ id: "r1", kind: "command", status: "pending", createdAt: iso(500) }],
+    runtimeRequests: [{ id: r1, kind: "command", status: "pending", createdAt: iso(500) }],
     providerThreads: [{ id: "pt", status: "active", contextUsage: { usedTokens: 500, maxTokens: 1000, cost: { amount: 1.5, currency: "USD" } } }],
     runs: [{ id: "run1", ordinal: 1, status: "running", startedAt: iso(60000), completedAt: null }],
     subagents: [],
@@ -281,7 +283,7 @@ test("thread watch: activity trail, pending command text, context, sequence dedu
   assert.deepEqual(d.pending[0].options, ["Allow", "Decline"]);
   assert.deepEqual(d.context, { used: 500, max: 1000, cost: 1.5, currency: "USD" });
   assert.equal(w.apply({ kind: "event", sequence: 2, event: { type: "turn-item.updated", payload: { id: "i9", ordinal: 9, type: "web_search" } } }), false);
-  assert.equal(w.apply({ kind: "event", sequence: 4, event: { type: "runtime-request.updated", payload: { id: "r1", kind: "command", status: "resolved" } } }), true);
+  assert.equal(w.apply({ kind: "event", sequence: 4, event: { type: "runtime-request.updated", payload: { id: r1, kind: "command", status: "resolved" } } }), true);
   d = w.detail();
   assert.equal(d.pending.length, 0);
 });
@@ -301,7 +303,7 @@ test("thread watch: pending requests are capped and counted, and every record ki
   d = w.detail();
   assert.equal(d.pending.length + d.pendingMore, [...w.requests.values()].filter((r) => r.status === "pending").length);
   assert.ok(d.pending.length === 3 && w.requests.size <= 64);
-  assert.equal(w.apply({ kind: "event", sequence: 999, event: { type: "runtime-request.updated", payload: { id: "y".repeat(300), status: "pending" } } }), false);
+  assert.equal(w.apply({ kind: "event", sequence: 999, event: { type: "runtime-request.updated", payload: { id: "y".repeat(1100), status: "pending" } } }), false);
 });
 
 // ---------- the t3-loupe command ----------

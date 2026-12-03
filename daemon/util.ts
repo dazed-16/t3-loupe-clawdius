@@ -18,8 +18,8 @@ export function ms(value: unknown): number | null {
   return Number.isFinite(t) ? t : null;
 }
 
-/** T3 ids are UUIDs, or provider-derived ids of about 200 characters (subagent threads). */
-export const MAX_ID = 256;
+/** T3 ids are UUIDs or provider-derived ids; request and item ids nest run, turn and provider ids and pass 300 characters for Claude. */
+export const MAX_ID = 1024;
 
 /** An id the server could plausibly send. Anything else is dropped on arrival, never kept or echoed. */
 export function validId(value: unknown): value is string {
