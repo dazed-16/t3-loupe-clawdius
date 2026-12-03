@@ -14,6 +14,8 @@ Column {
   property string fontFamily: Style.font.family
   property bool compact: false
   property bool allowAccept: true
+  // Off where Y and N do nothing, such as the passive notice pill.
+  property bool keyHints: true
   signal reviewRequested()
 
   readonly property var environment: service && row ? service.environment(row.envId) : null
@@ -56,12 +58,12 @@ Column {
     id: approveLabel
     font.family: root.fontFamily
     font.pixelSize: Typo.caption
-    text: qsTr("(Y) Approve")
+    text: root.keyHints ? qsTr("(Y) Approve") : qsTr("Approve")
   }
   TextMetrics {
     id: reviewLabel
     font: approveLabel.font
-    text: qsTr("(Y) Review")
+    text: root.keyHints ? qsTr("(Y) Review") : qsTr("Review")
   }
 
   Flow {
@@ -76,7 +78,7 @@ Column {
       visible: root.acceptOffered
       // Keep the command's available width stable when "Review" becomes "Approve".
       width: root.compact ? Math.ceil(Math.max(approveLabel.advanceWidth, reviewLabel.advanceWidth)) + Style.space(24) : implicitWidth
-      text: !root.compact ? qsTr("Approve once") : root.allowAccept ? qsTr("(Y) Approve") : qsTr("(Y) Review")
+      text: !root.compact ? qsTr("Approve once") : root.allowAccept ? approveLabel.text : reviewLabel.text
       onClicked: root.submit("accept")
     }
 
@@ -84,7 +86,7 @@ Column {
       id: declineButton
       objectName: "declineCommand"
       visible: root.declineOffered
-      text: root.compact ? qsTr("(N) Decline") : qsTr("Decline")
+      text: root.compact && root.keyHints ? qsTr("(N) Decline") : qsTr("Decline")
       onClicked: root.submit("decline")
     }
   }

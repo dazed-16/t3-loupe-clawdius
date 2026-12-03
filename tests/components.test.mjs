@@ -113,6 +113,7 @@ Rectangle {
   property real fontSize: 10
   signal clicked()
   implicitWidth: 60; implicitHeight: 20
+  MouseArea { anchors.fill: parent; onClicked: parent.clicked() }
 }
 `,
   "PanelSectionHeader.qml": `import QtQuick

@@ -637,6 +637,43 @@ TestCase {
     compare(svc.sent[1].decision, "decline")
   }
 
+  Component {
+    id: noticePillC
+    NoticeCard { width: 480; height: implicitHeight; colors: tc.colors; reduceMotion: true; pill: true }
+  }
+
+  function test_commandNoticeApprovesWhatItShowsAndSendsLongCommandsToReview() {
+    var svc = createTemporaryObject(serviceC, tc)
+    var env = liveEnv("e", "laptop")
+    env.canApproveCommands = true
+    svc.environments = [env]
+    svc.rows = [row({ id: "a", key: "e:a", state: "input", pendingKind: "command" })]
+    var card = createTemporaryObject(noticePillC, tc, { service: svc, islandPalette: islandPalette, notice: { kind: "needs_input", severity: "attention",
+      key: "e:a", pendingKind: "command", envId: "e", title: "Fix build needs approval", body: "ai-hub · laptop" } })
+    tryVerify(function() { return svc.requested.indexOf("e:a") >= 0 }, 1000, "the notice asks for the command")
+    verify(!named(card, "approveCommand").some(function(b) { return b.visible }), "nothing to approve before the command is known")
+    svc.details = { "e:a": { pending: [{ id: "r1", kind: "command", prompt: "pnpm test", commandDecisions: ["accept", "decline"] }] } }
+    var approve = named(card, "approveCommand")[0]
+    tryVerify(function() { return approve.visible })
+    compare(approve.text, "Approve")
+    verify(has(card, /^pnpm test$/))
+    noticeActivation.target = card; noticeActivation.clear()
+    waitForRendering(card)
+    mouseClick(approve)
+    compare(svc.sent, [{ threadId: "a", requestId: "r1", decision: "accept", command: "pnpm test" }])
+    compare(noticeActivation.count, 0, "the click reached the button, not the card")
+
+    svc.decisionState = ""
+    var long = Array(30).join("echo step && ") + "true"
+    svc.details = { "e:a": { pending: [{ id: "r2", kind: "command", prompt: long, commandDecisions: ["accept", "decline"] }] } }
+    tryCompare(approve, "text", "Review")
+    mouseClick(approve)
+    compare(svc.sent.length, 1, "a command shown only in part is never approved from the notice")
+    compare(noticeActivation.count, 1, "Review opens the full command")
+    mouseClick(named(card, "declineCommand")[0])
+    compare(svc.sent[1].decision, "decline")
+  }
+
   function test_islandBindsToTheT3FeedAcrossViews() {
     var svc = createTemporaryObject(serviceC, tc)
     var env = liveEnv("e", "laptop")

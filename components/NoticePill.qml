@@ -8,6 +8,7 @@ Item {
   property alias palette: card.islandPalette
   property alias animationPack: card.animationPack
   readonly property alias hovered: card.hovered
+  readonly property alias hasActions: card.hasActions
   readonly property alias surface: card
   readonly property int shadowMargin: 3
   signal activated()

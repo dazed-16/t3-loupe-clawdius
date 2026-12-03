@@ -32,8 +32,9 @@ PopupWindow {
   onNoticeChanged: if (notice) lastNotice = notice
   color: "transparent"
   visible: progress > 0
-  implicitWidth: Math.min(Style.space(400), anchorWindow
-    ? Math.max(1, anchorWindow.width - (vertical ? barThickness : 0) - Style.space(20)) : Style.space(400))
+  readonly property real preferredWidth: Style.space(pill.hasActions ? 480 : 400)
+  implicitWidth: Math.min(preferredWidth, anchorWindow
+    ? Math.max(1, anchorWindow.width - (vertical ? barThickness : 0) - Style.space(20)) : preferredWidth)
   implicitHeight: pill.implicitHeight
 
   property real progress: open ? 1 : 0

@@ -1,0 +1,33 @@
+#!/bin/bash
+# Shows the command-approval notice on the live bar: switches Loupe to its demo feed for a while, then back.
+# Usage: tools/try-approval-notice [seconds]   (default 60; Ctrl+C switches back early)
+set -euo pipefail
+
+settings="${T3_LOUPE_CONFIG_DIR:-$HOME/.config/t3-loupe}/settings.json"
+seconds="${1:-60}"
+[[ $seconds =~ ^[0-9]+$ ]] || { echo "usage: $0 [seconds]" >&2; exit 2; }
+
+backup="$(mktemp)"
+had=0
+if [[ -f $settings ]]; then cp -p "$settings" "$backup"; had=1; fi
+restore() {
+  if (( had )); then cp -p "$backup" "$settings"; else rm -f "$settings"; fi
+  rm -f "$backup"
+  echo "Back on your real threads."
+}
+trap restore EXIT
+trap 'exit 130' INT TERM
+
+node -e '
+const fs = require("node:fs"), file = process.argv[1];
+let s = {};
+try { s = JSON.parse(fs.readFileSync(file, "utf8")) || {}; } catch {}
+s.demo = true;
+fs.writeFileSync(file, JSON.stringify(s, null, 2) + "\n");
+' "$settings"
+
+echo "Demo feed on. In about 3 seconds a notice drops from the bar:"
+echo "  \"Migrate auth middleware wants to run a command\", with Approve and Decline."
+echo "It closes after 7 seconds unless the pointer is on it. Nothing real runs; the demo just confirms the decision."
+echo "Switching back in ${seconds}s (Ctrl+C to switch back now)."
+sleep "$seconds"

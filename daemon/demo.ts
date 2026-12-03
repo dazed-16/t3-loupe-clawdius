@@ -87,7 +87,7 @@ export function runDemo(write: (m: Record<string, unknown>) => void, mode: DemoM
       review: roots.filter((r) => r.state === "review").length };
   };
   const environments = [
-    { id: env.a, label: "laptop", hostLabel: "laptop", sshHost: "", state: "live", stale: false, url: "http://127.0.0.1:3773", serverVersion: "demo", lastLiveAt: t0, sessionExpiresAt: t0 + 20 * 1440 * MIN, retryAt: null, providers, counts: counts(env.a) },
+    { id: env.a, label: "laptop", hostLabel: "laptop", sshHost: "", state: "live", stale: false, canApproveCommands: true, url: "http://127.0.0.1:3773", serverVersion: "demo", lastLiveAt: t0, sessionExpiresAt: t0 + 20 * 1440 * MIN, retryAt: null, providers, counts: counts(env.a) },
     { id: env.b, label: "build-box", hostLabel: "build-box", sshHost: "build-box", state: "live", stale: false, url: "http://127.0.0.1:46363", serverVersion: "demo", lastLiveAt: t0, sessionExpiresAt: t0 + 2 * 1440 * MIN, retryAt: null, providers: providers.slice(0, 2), counts: counts(env.b) },
   ];
   const total = { active: 0, busy: 0, attention: 0, input: 0, review: 0 } as Record<string, number>;
@@ -96,7 +96,7 @@ export function runDemo(write: (m: Record<string, unknown>) => void, mode: DemoM
   const details: Record<string, Detail> = {
     approve: {
       activity: rows[0].activity,
-      pending: [{ id: "r1", kind: "command", since: at(2), prompt: "git push --force-with-lease origin feat/sessions-v2 && pnpm db:migrate --env staging", appName: "", options: ["Allow once", "Allow for session", "Decline"], questions: [] }],
+      pending: [{ id: "r1", kind: "command", since: at(2), prompt: "git push --force-with-lease origin feat/sessions-v2 && pnpm db:migrate --env staging", appName: "", options: ["Allow once", "Allow for session", "Decline"], questions: [], commandDecisions: ["accept", "decline"] }],
       runs: [{ ordinal: 1, status: "completed", startedAt: at(60), completedAt: at(52), durationMs: 8 * MIN }, { ordinal: 2, status: "running", startedAt: at(14), completedAt: null, durationMs: null }],
       context: { used: 412_000, max: 1_000_000, cost: 3.42, currency: "USD" }, subagents: [], todo: { total: 6, done: 4, current: "Run the migration against staging" },
     },
@@ -138,8 +138,12 @@ export function runDemo(write: (m: Record<string, unknown>) => void, mode: DemoM
   const noDetail = new Set(["auth-error"]);
 
   const emit = () => write({ type: "state", at: Date.now(), environments, rows, counts: total, known: true });
+  const approvalNotice = () => write({ type: "notice", kind: "needs_input", severity: "attention", envId: env.a, threadId: "approve", pendingKind: "command",
+    title: "Migrate auth middleware wants to run a command", body: "web-app · laptop", at: Date.now(), envLabel: "laptop", provider: "claudeAgent" });
   emit();
   setInterval(emit, 5000);
+  // Show the command notice soon after start, so its Approve and Decline buttons can be tried.
+  setTimeout(approvalNotice, 3000);
   createInterface({ input: process.stdin }).on("line", (line) => {
     try {
       const cmd = JSON.parse(line);
@@ -151,7 +155,10 @@ export function runDemo(write: (m: Record<string, unknown>) => void, mode: DemoM
         const d = details[id] ?? { activity: rows.find((r) => r.id === id)?.activity ?? [], pending: [], runs: [], context: null, subagents: [], todo: null };
         write({ type: "detail", envId: cmd.envId, threadId: id, detail: d });
       } else if (cmd.cmd === "notice-test") {
-        write({ type: "notice", kind: "needs_input", severity: "attention", envId: env.a, threadId: "approve", title: "Migrate auth middleware wants to run a command", body: "web-app · laptop", at: Date.now(), envLabel: "laptop" });
+        approvalNotice();
+      } else if (cmd.cmd === "commandApproval") {
+        // Nothing runs in the demo; confirm the decision the way T3 would.
+        setTimeout(() => write({ type: "commandApproval", envId: cmd.envId, threadId: cmd.threadId, requestId: cmd.requestId, ok: true }), 600);
       }
     } catch {}
   });

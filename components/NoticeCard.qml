@@ -17,6 +17,19 @@ Rectangle {
   property string animationPack: "classic"
   readonly property bool hovered: hover.hovered
 
+  // A command notice carries the command and its decision, so it can be answered without opening Clawd Watch.
+  readonly property bool commandNotice: pill && !!service && !!notice && notice.kind === "needs_input" && notice.pendingKind === "command"
+  readonly property var row: commandNotice && notice.key ? service.rowByKey(notice.key) : null
+  readonly property string rowKey: row ? row.key : ""
+  readonly property var detail: row && service.details ? service.details[row.key] || null : null
+  readonly property var request: {
+    var pending = detail && detail.pending ? detail.pending.filter(function(r) { return r.kind === "command" }) : []
+    return pending[0] || null
+  }
+  readonly property var approvals: approvalsLoader.item
+  readonly property bool hasActions: request !== null && !!approvals && approvals.canRespond
+  onRowKeyChanged: if (row) service.requestDetail(row.envId, row.id)
+
   signal activated()
   signal dismissed()
 
@@ -30,7 +43,7 @@ Rectangle {
 
   implicitHeight: Math.max(clawd.height, lines.implicitHeight, closeButton.height) + Style.space(10) * 2
   color: islandPalette ? islandPalette.raised : colors.surface || "transparent"
-  radius: pill ? height / 2 : islandPalette ? Style.space(18) : Style.cornerRadius
+  radius: pill ? (hasActions ? Style.space(22) : height / 2) : islandPalette ? Style.space(18) : Style.cornerRadius
   border.width: 1
   border.color: openButton.activeFocus && keyboardEnabled && islandPalette ? islandPalette.strong
     : islandPalette ? islandPalette.rim : colors.rim || "transparent"
@@ -53,6 +66,8 @@ Rectangle {
 
   Column {
     id: lines
+    // Above the card's own click area, so the decision buttons get their clicks.
+    z: 1
     anchors.left: clawd.right
     anchors.leftMargin: root.inset
     anchors.right: closeButton.left
@@ -74,7 +89,7 @@ Rectangle {
 
     Text {
       width: parent.width
-      visible: text.length > 0
+      visible: text.length > 0 && !root.hasActions
       text: root.notice ? root.notice.body : ""
       textFormat: Text.PlainText
       elide: Text.ElideRight
@@ -82,6 +97,52 @@ Rectangle {
       font.family: Style.font.family
       font.pixelSize: Typo.bodySmall
     }
+
+    Text {
+      id: commandLine
+      objectName: "noticeCommand"
+      width: parent.width
+      visible: root.hasActions
+      text: root.approvals && (root.approvals.busy || root.approvals.responseState === "error") ? root.approvals.responseText
+        : root.request ? root.request.prompt : ""
+      textFormat: Text.PlainText
+      wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+      maximumLineCount: 3
+      elide: Text.ElideRight
+      color: root.islandPalette ? root.islandPalette.strong : root.colors.text || "white"
+      font.family: Style.font.resolvedFamily || "monospace"
+      font.pixelSize: Typo.bodySmall
+    }
+
+    Loader {
+      id: approvalsLoader
+      width: parent.width
+      height: item ? item.implicitHeight : 0
+      visible: root.hasActions
+      active: root.commandNotice
+      sourceComponent: CommandApprovalActions {
+      topPadding: Style.space(4)
+      service: root.service
+      row: root.row
+      request: root.request
+      compact: true
+      keyHints: false
+      // Approve only a command shown in full; a cut-off one opens the full text instead.
+      allowAccept: !!root.request && commandLine.text === root.request.prompt && !commandLine.truncated
+      foreground: root.islandPalette ? root.islandPalette.strong : root.colors.text || "white"
+      accent: root.islandPalette ? root.islandPalette.focus : root.colors.accent || "white"
+      muted: root.islandPalette ? root.islandPalette.muted : root.colors.textDim || "lightgray"
+      fontFamily: Style.font.family
+      onReviewRequested: root.activated()
+      }
+    }
+  }
+
+  // Once the decision is confirmed the notice has done its job.
+  Timer {
+    running: root.hasActions && root.approvals.responseState === "sent"
+    interval: 1200
+    onTriggered: root.dismissed()
   }
 
   Rectangle {
