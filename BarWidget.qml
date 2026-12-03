@@ -100,7 +100,6 @@ Panel {
     else bar.releasePopout(noticeOwner)
   }
   readonly property bool pointerOverTrigger: button.tooltipHovered
-    || (clockZone.overClock && !launcher.tooltipHovered && !spotifyButton.tooltipHovered)
 
   IslandPalette {
     id: clawPalette
@@ -530,87 +529,6 @@ Panel {
       ink: spotifyButton.foreground
       animate: root.animateCrab && root.spotifyPlaying
       Accessible.ignored: true
-    }
-  }
-
-  // Observe the clock and the empty stretch near it without taking input
-  // from other bar widgets.
-  Item {
-    id: clockZone
-    parent: root.barWindow ? root.barWindow.contentItem : null
-    visible: root.crabDisplay && !root.vertical && root.visible && !!parent
-    width: parent ? Math.min(parent.width, Style.space(560)) : 0
-    height: button.barSize
-    x: parent ? (parent.width - width) / 2 : 0
-    y: parent && root.bar && root.bar.position === "bottom" ? parent.height - height : 0
-    readonly property bool overClock: clockHover.hovered
-      && !coversOtherWidget(parent, mapToItem(parent, clockHover.point.position))
-
-    function coversOtherWidget(item, point) {
-      if (!item) return false
-      for (var child of item.children) {
-        if (child === clockZone || child === root || !child.visible || child.width <= 0 || child.height <= 0) continue
-        var local = item.mapToItem(child, point)
-        if (local.x < 0 || local.y < 0 || local.x >= child.width || local.y >= child.height) continue
-        var name = String(child.moduleName || "")
-        if (name && name !== root.moduleName && !/(clock|active-window)$/.test(name)) return true
-        if (coversOtherWidget(child, local)) return true
-      }
-      return false
-    }
-
-    HoverHandler {
-      id: clockHover
-      blocking: false
-      onPointChanged: {
-        if (!hovered || !clockZone.overClock || !root.animateCrab || root.ownsPopout) return
-        var atOuterEdge = root.bar.position === "bottom"
-          ? point.position.y >= clockZone.height - Style.space(3) : point.position.y < Style.space(3)
-        if (atOuterEdge && !edgeRipple.atEdge) {
-          edgeRing.origin = clockZone.mapToItem(clockZone.parent, point.position)
-          rippleAnimation.restart()
-        }
-        edgeRipple.atEdge = atOuterEdge
-      }
-      onHoveredChanged: if (!hovered) edgeRipple.atEdge = false
-    }
-  }
-
-  Item {
-    id: edgeRipple
-    parent: root.barWindow ? root.barWindow.contentItem : null
-    property bool atEdge: false
-    width: parent ? parent.width : 0
-    height: button.barSize
-    y: clockZone.y
-    z: 101
-    clip: true
-
-    Rectangle {
-      id: edgeRing
-      property point origin
-      property real diameter: 0
-      x: origin.x - diameter / 2
-      y: (root.bar && root.bar.position === "bottom" ? parent.height : 0) - diameter / 2
-      width: diameter
-      height: diameter
-      radius: diameter / 2
-      border.width: 2
-      border.color: root.ink
-      color: "transparent"
-      opacity: 0
-      visible: opacity > 0
-      ParallelAnimation {
-        id: rippleAnimation
-        NumberAnimation {
-          target: edgeRing; property: "diameter"; from: 8; to: Style.space(70)
-          duration: Style.duration(270); easing.type: Easing.OutCubic
-        }
-        NumberAnimation {
-          target: edgeRing; property: "opacity"; from: 0.30; to: 0
-          duration: Style.duration(270); easing.type: Easing.OutCubic
-        }
-      }
     }
   }
 
