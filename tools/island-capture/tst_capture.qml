@@ -77,9 +77,9 @@ TestCase {
   IslandSurface {
     visible: !pill.visible
     x: 40; y: 44; width: 920; height: 350
-    edge: "top"; barBackground: tc.barColor; tint: softPalette.island; rim: softPalette.rim; highlight: softPalette.shadowLight
-    darkFalloff: softPalette.mix(softPalette.island, softPalette.shadowDark, 0.22)
-    shoulderRadius: 12; cornerRadius: 22
+    edge: "top"; tint: softPalette.glassTint; rim: softPalette.glassShine; highlight: softPalette.glassEdge
+    darkFalloff: softPalette.glassFalloff
+    cornerRadius: 22
   }
   IslandPanel {
     id: island

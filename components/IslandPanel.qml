@@ -264,12 +264,11 @@ Item {
       width: parent.width
       height: Style.space(46)
       radius: height / 2
-      border.width: 1
-      border.color: root.palette.rim
       gradient: Gradient {
         GradientStop { position: 0; color: root.palette.glassTop }
         GradientStop { position: 1; color: root.palette.glassBottom }
       }
+      SoftLift { palette: root.palette; radius: parent.radius; depth: 0.7 }
       Row {
         anchors.centerIn: parent
         spacing: Style.space(2)

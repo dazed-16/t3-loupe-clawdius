@@ -50,7 +50,7 @@ MyClawd is offered for non-commercial use. The Clawd 400 artwork is CC BY 4.0 wi
 
 Open **Agents → Pets** to download the Merle Border Collie and choose which installed pets appear beside agents. Use **P** to open the picker in the keyboard island. Each agent keeps a consistent pet while the selection stays the same. Clawd is available by default and fills in whenever the selection has no installed pets.
 
-To add your own pet, use the bundled installer. Downloads and imports require ImageMagick and `file`.
+To add a pet, paste a public HTTPS GitHub link into **GitHub pet link** and select **Install**. A repository URL such as `https://github.com/owner/my-pet.git` uses `spritesheet.webp` or `spritesheet.png` from the repository root. If the pet is inside a folder, paste the GitHub link to that folder or to the sprite sheet itself. For a local sprite sheet, use the bundled installer. Downloads and imports require ImageMagick and `file`.
 
 ```sh
 ~/.config/omarchy/plugins/dazed-16.t3-loupe-clawdius/bin/install-pet import my-pet /path/to/spritesheet.png
@@ -157,7 +157,7 @@ Alerts slide out of the bar or appear at the top of the open island. A needs-you
 
 Quick Chat is provided by AI Hub. Loupe runs `aihub --quick-chat <threadId> --server <url> --environment <environmentId>` for the selected thread. If `aihub` is not on `PATH` or at `~/.local/bin/aihub`, Loupe falls back to `bin/focus-t3 <environmentId> <threadId>`, which opens the thread in the full T3 desktop app.
 
-Click the **T3** button next to Loupe to focus T3 Code or start it through its desktop launcher. The crab still opens the Loupe island, including the Threads view. In the keyboard island, use **A** for Agents and **M** for Music, or click their icons. Use **←/→** to switch island views, **↑/↓** to move the selection, **Enter** to activate it, and **Esc** to go back or close. Spotify metadata comes from the local desktop player.
+Click the **T3** button next to Loupe to focus T3 Code or start it through its desktop launcher. The crab still opens the Loupe island, including the Threads view. In the keyboard island, use **A** for Agents and **M** for Music, or click their icons. Use **←/→** to switch island views, **↑/↓** to move the selection, **Enter** to activate it, and **Esc** to go back or close. Music reads playback from Sonora or Spotify through MPRIS. If both are playing, it uses Sonora.
 
 ### `settings.json`
 

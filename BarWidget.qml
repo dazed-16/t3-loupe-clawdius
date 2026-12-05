@@ -33,7 +33,7 @@ Panel {
   readonly property bool commandApprovalPending: !!service && Island.commandApprovalRows(service.rows).length > 0
   readonly property string animationPack: String(setting("animationPack", "classic"))
   readonly property string barCompanions: String(setting("barCompanions", "off"))
-  readonly property var spotify: barCompanions !== "off" && Mpris.players ? Music.selectSpotify(Mpris.players.values) : null
+  readonly property var spotify: barCompanions !== "off" && Mpris.players ? Music.selectMusicPlayer(Mpris.players.values) : null
   readonly property bool spotifyPlaying: !!(spotify && spotify.isPlaying)
   readonly property string spotifyTitle: spotify ? Music.metadata(spotify.trackTitle, 120) : ""
   readonly property string spotifyArtist: spotify ? Music.metadata(spotify.trackArtist, 100) : ""
@@ -597,10 +597,11 @@ Panel {
     pinned: root.islandPinned
     open: !root.opened && root.islandOpen
     reduceMotion: root.reduceMotion
-    tint: clawPalette.surfaceBottom
-    darkFalloff: clawPalette.mix(clawPalette.island, clawPalette.shadowDark, 0.22)
-    rim: clawPalette.rim
-    highlight: clawPalette.shadowLight
+    tint: clawPalette.glassTint
+    darkFalloff: clawPalette.glassFalloff
+    rim: clawPalette.glassShine
+    highlight: clawPalette.glassEdge
+    glow: clawPalette.glassGlow
     islandHeight: (previewLoader.item ? previewLoader.item.implicitHeight : Style.space(220)) + padding + edgePadding
 
     Loader {

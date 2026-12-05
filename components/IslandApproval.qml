@@ -44,8 +44,8 @@ Rectangle {
     GradientStop { position: 0; color: root.palette.raised }
     GradientStop { position: 1; color: root.palette.card }
   }
-  border.width: 1
-  border.color: palette.rim
+
+  SoftLift { palette: root.palette; radius: root.radius }
 
   function selectPreferred() {
     if (preferredKey) selectedKey = preferredKey

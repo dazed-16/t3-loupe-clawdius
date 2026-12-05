@@ -16,6 +16,7 @@ Item {
   property int selection: 0
   property string selectionKey: ""
   property bool managingPets: false
+  property string petLink: ""
   property int petScope: 0
   property int petCursor: 0
   property string petSelectionKey: "clawd"
@@ -77,6 +78,10 @@ Item {
       return true
     }
     if (managingPets) {
+      if (key === Qt.Key_Tab && petLinkField.visible) {
+        petLinkField.forceActiveFocus()
+        return true
+      }
       if (key === Qt.Key_Escape) { managingPets = false; return true }
       if ((key === Qt.Key_Left || key === Qt.Key_Right) && typeof service.setProviderPet === "function") {
         var step = key === Qt.Key_Right ? 1 : -1
@@ -153,6 +158,51 @@ Item {
         }
       }
     }
+    Row {
+      width: parent.width
+      visible: root.managingPets && root.service !== null && typeof root.service.installPetLink === "function"
+      spacing: Style.space(6)
+      FilterField {
+        id: petLinkField
+        width: Math.max(0, parent.width - installLink.width - parent.spacing)
+        height: installLink.height
+        activeFocusOnTab: true
+        text: root.petLink
+        maxLength: 2048
+        acceptsPaste: true
+        placeholder: qsTr("GitHub pet link")
+        foreground: root.palette.strong
+        dim: root.palette.muted
+        border: root.palette.rim
+        accent: root.palette.focus
+        fontFamily: root.palette.uiFamily
+        fontSize: Typo.bodySmall
+        radius: Style.space(6)
+        Accessible.name: placeholder
+        onEdited: function(value) { root.petLink = value }
+        onClicked: forceActiveFocus()
+        onFinished: root.parent.forceActiveFocus()
+        onPasteRequested: root.service.pastePetLink()
+        onSubmitted: if (installLink.enabled) root.service.installPetLink(root.petLink)
+      }
+      Ui.Button {
+        id: installLink
+        text: root.service && root.service.petInstallState === "loading" ? qsTr("Installing…") : qsTr("Install")
+        foreground: root.palette.strong
+        accent: root.palette.focus
+        fontFamily: root.palette.uiFamily
+        fontSize: Typo.bodySmall
+        bordered: true
+        enabled: root.petLink.trim() !== "" && root.service && root.service.petInstallState !== "loading"
+        onClicked: if (enabled) root.service.installPetLink(root.petLink)
+      }
+      Connections {
+        target: root.service && typeof root.service.pastePetLink === "function" ? root.service : null
+        function onPetLinkPasted(link) {
+          if (root.managingPets && petLinkField.activeFocus) root.petLink = link
+        }
+      }
+    }
     ScrollView {
       id: petScroll
       visible: root.managingPets
@@ -223,9 +273,11 @@ Item {
       }
     }
     Text {
-      visible: root.managingPets && root.service !== null && root.service.petInstallState === "error"
+      visible: root.managingPets && root.service !== null && ["ready", "error"].indexOf(root.service.petInstallState) >= 0
       width: parent.width
-      text: qsTr("Download failed. Try again.")
+      text: root.service && root.service.petInstallState === "ready" ? qsTr("Pet installed.")
+        : root.service && root.service.petInstallError || qsTr("Install failed. Try again.")
+      wrapMode: Text.WordWrap
       textFormat: Text.PlainText
       color: root.palette.strong
       font.family: root.palette.uiFamily

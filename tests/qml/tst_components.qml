@@ -191,7 +191,7 @@ TestCase {
       settings: {}, artworkKey: artUrl, artworkData: artwork,
       requestArtwork: function(url) { requestedArtwork = url }
     } })
-    verify(has(music, /^Spotify isn’t available$/))
+    verify(has(music, /^No music player available$/))
     var spotify = { dbusName: "org.mpris.MediaPlayer2.spotify", isPlaying: true,
       trackTitle: "<b>Example track</b>", trackArtist: "Example artist", trackArtUrl: artUrl,
       positionSupported: true, position: 63.9, lengthSupported: true, length: 220 }
@@ -693,7 +693,7 @@ TestCase {
     verify(has(island, /^Session · Codex/))
     verify(has(island, /^Nightly dependency audit/))
     island.view = "music"
-    verify(has(island, /^Spotify isn’t available$/))
+    verify(has(island, /^No music player available$/))
   }
 
   function test_hoverPanelShowsThreadsWithoutKeyboardControls() {

@@ -76,4 +76,17 @@ QtObject {
   readonly property color focus: soft.accent
   readonly property color shadowLight: soft.shadowLight
   readonly property color shadowDark: soft.shadowDark
+
+  // Frosted island: the theme canvas over Hyprland's popup blur, which skips
+  // pixels below popups_ignorealpha (0.2), so keep these well above it.
+  readonly property color glassTint: alpha(soft.canvas, 0.74)
+  readonly property color glassFalloff: alpha(mix(soft.canvas, soft.shadowDark, 0.22), 0.84)
+  readonly property color glassEdge: light ? alpha("#ffffff", 0.6) : alpha(fg, 0.10)
+  readonly property color glassShine: light ? alpha("#ffffff", 0.8) : alpha(fg, 0.06)
+  // The island's edge glow, kept faint enough that the blur ignores it.
+  readonly property color glassGlow: alpha(fg, 0.3)
+  // Neumorphic lift for solid cards on the glass: neutral light up-left,
+  // dark down-right (soft.shadowLight leans toward the accent, so not that).
+  readonly property color liftLight: light ? alpha("#ffffff", 0.75) : alpha("#ffffff", 0.045)
+  readonly property color liftDark: alpha("#000000", light ? 0.18 : 0.6)
 }

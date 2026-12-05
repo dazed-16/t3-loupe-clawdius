@@ -3,7 +3,8 @@ set -euo pipefail
 
 usage() {
   printf '%s\n' 'Usage: install-pet merle-border-collie' \
-    '       install-pet import PET-ID /path/to/spritesheet.png-or-webp'
+    '       install-pet import PET-ID /path/to/spritesheet.png-or-webp' \
+    '       install-pet link (reads a GitHub URL from stdin)'
 }
 
 case "${1:-}" in
@@ -16,6 +17,34 @@ case "${1:-}" in
       || { usage >&2; exit 2; }
     id=$2
     source_file=$3
+    ;;
+  link)
+    [[ $# -eq 1 ]] || { usage >&2; exit 2; }
+    IFS= read -r -n 2049 link || true
+    segment='[A-Za-z0-9_-][A-Za-z0-9._-]*'
+    if [[ ${#link} -gt 2048 || ! $link =~ ^https://github\.com/($segment)/($segment)(/(tree|blob)/($segment)(/($segment(/$segment)*))?)?/?$ ]]; then
+      printf '%s\n' 'Use an HTTPS GitHub repository, folder, or sprite-sheet link.' >&2
+      exit 2
+    fi
+    owner=${BASH_REMATCH[1]} repo=${BASH_REMATCH[2]%.git}
+    kind=${BASH_REMATCH[4]} ref=${BASH_REMATCH[5]:-HEAD} path=${BASH_REMATCH[7]}
+    if [[ $kind == blob && $path != *.png && $path != *.webp ]]; then
+      printf '%s\n' 'Use a PNG or WebP pet sprite sheet.' >&2
+      exit 2
+    fi
+    name=${path%/}
+    if [[ $kind == blob ]]; then
+      name=${name%/*}
+      [[ $name != "$path" ]] || name=''
+    fi
+    name=${name##*/}
+    name=${name:-$repo}
+    id=$(printf '%s' "${name,,}" | sed -E 's/[^a-z0-9]+/-/g; s/^-|-$//g')
+    [[ -n $id && ${#id} -le 48 && $id != clawd && $id != auto ]] || {
+      printf '%s\n' 'This GitHub link does not provide a usable pet name.' >&2; exit 2;
+    }
+    remote="https://raw.githubusercontent.com/$owner/$repo/$ref"
+    [[ -z $path ]] || remote+="/$path"
     ;;
   -h|--help) usage; exit 0 ;;
   *) usage >&2; exit 2 ;;
@@ -36,6 +65,16 @@ trap 'rm -rf -- "$stage"' EXIT
 if [[ -n ${source_file:-} ]]; then
   [[ $(stat -c '%s' -L -- "$source_file") -le 3000000 ]] || { printf '%s\n' 'Pet image is too large.' >&2; exit 1; }
   cp -- "$source_file" "$stage/source"
+elif [[ -n ${remote:-} ]]; then
+  download=(curl --disable --fail --silent --proto '=https' --max-time 12 --max-filesize 3000000 --output "$stage/source")
+  if [[ $kind == blob ]]; then
+    "${download[@]}" --url "$remote" || { printf '%s\n' 'Could not download the sprite sheet.' >&2; exit 1; }
+  else
+    "${download[@]}" --url "$remote/spritesheet.webp" ||
+      "${download[@]}" --url "$remote/spritesheet.png" || {
+        printf '%s\n' 'No spritesheet.webp or spritesheet.png found at that GitHub location.' >&2; exit 1;
+      }
+  fi
 else
   curl --fail --silent --show-error --proto '=https' --max-time 20 --max-filesize 3000000 \
     --output "$stage/source" \
@@ -61,5 +100,11 @@ case "$geometry" in
   *) printf '%s\n' 'This image does not match a supported pet sprite sheet.' >&2; exit 1 ;;
 esac
 
-mv -f -- "$stage/pet.png" "$target/$id.png"
+if [[ -n ${remote:-} ]]; then
+  ln -- "$stage/pet.png" "$target/$id.png" 2>/dev/null || {
+    printf '%s\n' 'A pet with that name already exists or could not be saved.' >&2; exit 1;
+  }
+else
+  mv -f -- "$stage/pet.png" "$target/$id.png"
+fi
 printf 'Installed %s. Select it under Agents → Pets.\n' "$id"

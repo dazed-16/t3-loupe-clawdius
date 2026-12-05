@@ -20,9 +20,9 @@ Rectangle {
     GradientStop { position: 0; color: root.palette.raised }
     GradientStop { position: 1; color: root.palette.card }
   }
-  border.color: palette.rim
-  border.width: 1
   implicitHeight: content.implicitHeight + Style.space(36)
+
+  SoftLift { palette: root.palette; radius: root.radius }
 
   Column {
     id: content

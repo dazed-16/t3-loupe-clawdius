@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Hyprland
 import qs.Commons
@@ -19,21 +20,24 @@ PopupWindow {
   property color highlight: "transparent"
   property color tint: "#101315"
   property color darkFalloff: tint
+  property color glow: "transparent"
   property int islandWidth: Style.space(948)
   property int islandHeight: Style.space(220)
   property int padding: Style.spacing.popupPadding
-  property int edgePadding: Style.space(4)
+  property int edgePadding: padding
 
   readonly property var anchorWindow: anchorItem ? anchorItem.QsWindow.window : null
   readonly property string barPosition: bar ? bar.position : "top"
   readonly property bool vertical: barPosition === "left" || barPosition === "right"
   readonly property bool fromBottom: barPosition === "bottom"
-  readonly property int edgeGap: 0
+  // Floats clear of the bar. The window sits flush with the bar and keeps
+  // this margin on every side, where the edge glow is drawn.
+  readonly property int edgeGap: Style.space(12)
   readonly property int barThickness: bar ? Math.max(0, Number(bar.barSize) || 0) : 0
   readonly property int widthLimit: anchorWindow ? Math.max(1,
-    anchorWindow.width - (vertical ? barThickness + edgeGap : 0) - Style.space(16)) : Style.space(948)
+    anchorWindow.width - (vertical ? barThickness : 0) - edgeGap * 2 - Style.space(16)) : Style.space(948)
   readonly property int heightLimit: anchorWindow ? Math.max(1,
-    anchorWindow.height - (vertical ? 0 : barThickness) - Style.space(12)) : Style.space(560)
+    anchorWindow.height - (vertical ? 0 : barThickness) - edgeGap * 2 - Style.space(12)) : Style.space(560)
   readonly property int cardWidth: Math.min(islandWidth, widthLimit)
   readonly property int cardHeight: Math.min(islandHeight, heightLimit)
   readonly property bool containsMouse: surfaceHover.hovered
@@ -54,54 +58,14 @@ PopupWindow {
 
   color: "transparent"
   visible: progress > 0
-  implicitWidth: Math.min(Style.space(948), widthLimit)
-  implicitHeight: Math.min(Style.space(640), heightLimit)
-  // The two shoulder cutouts match the circular arcs in IslandSurface.
+  implicitWidth: Math.min(Style.space(948), widthLimit) + edgeGap * 2
+  implicitHeight: Math.min(Style.space(640), heightLimit) + edgeGap * 2
   mask: Region {
-    readonly property int shoulder: skin.shoulder
-    readonly property int corner: skin.corner
-    x: surface.x + (root.vertical ? 0 : shoulder)
-    y: surface.y + (root.vertical ? shoulder : 0)
-    width: surface.width - (root.vertical ? 0 : 2 * shoulder)
-    height: surface.height - (root.vertical ? 2 * shoulder : 0)
-    topLeftRadius: root.fromBottom || root.barPosition === "right" ? corner : 0
-    topRightRadius: root.fromBottom || root.barPosition === "left" ? corner : 0
-    bottomLeftRadius: root.barPosition === "top" || root.barPosition === "right" ? corner : 0
-    bottomRightRadius: root.barPosition === "top" || root.barPosition === "left" ? corner : 0
-
-    Region {
-      id: leadingShoulder
-      x: surface.x + (root.barPosition === "right" ? surface.width - skin.shoulder : 0)
-      y: surface.y + (root.fromBottom ? surface.height - skin.shoulder : 0)
-      width: skin.shoulder
-      height: skin.shoulder
-
-      Region {
-        intersection: Intersection.Subtract
-        x: leadingShoulder.x; y: leadingShoulder.y
-        width: skin.shoulder; height: skin.shoulder
-        topLeftRadius: root.barPosition === "left" ? skin.shoulder : 0
-        topRightRadius: root.barPosition === "top" || root.barPosition === "right" ? skin.shoulder : 0
-        bottomRightRadius: root.fromBottom ? skin.shoulder : 0
-      }
-    }
-
-    Region {
-      id: trailingShoulder
-      x: surface.x + (root.barPosition === "left" ? 0 : surface.width - skin.shoulder)
-      y: surface.y + (root.barPosition === "top" ? 0 : surface.height - skin.shoulder)
-      width: skin.shoulder
-      height: skin.shoulder
-
-      Region {
-        intersection: Intersection.Subtract
-        x: trailingShoulder.x; y: trailingShoulder.y
-        width: skin.shoulder; height: skin.shoulder
-        topLeftRadius: root.barPosition === "top" ? skin.shoulder : 0
-        bottomLeftRadius: root.fromBottom || root.barPosition === "left" ? skin.shoulder : 0
-        bottomRightRadius: root.barPosition === "right" ? skin.shoulder : 0
-      }
-    }
+    x: surface.x
+    y: surface.y
+    width: surface.width
+    height: surface.height
+    radius: skin.radius
   }
 
   HyprlandFocusGrab {
@@ -123,7 +87,7 @@ PopupWindow {
       if (!root.anchorWindow || !root.bar) return
       var w = root.anchorWindow
       var rect = Placement.popupRect(root.barPosition, w.width, w.height,
-        root.implicitWidth, root.implicitHeight, root.barThickness, root.edgeGap)
+        root.implicitWidth, root.implicitHeight, root.barThickness, 0)
       placement.rect.x = rect.x
       placement.rect.y = rect.y
     }
@@ -135,8 +99,17 @@ PopupWindow {
     width: Math.round(startWidth + (root.cardWidth - startWidth) * root.widthProgress)
     height: Math.round(Style.space(5) + (root.cardHeight - Style.space(5)) * root.heightProgress)
     x: Math.round((parent.width - width) / 2)
-    y: root.fromBottom ? parent.height - height : 0
+    y: root.fromBottom ? parent.height - height - root.edgeGap : root.edgeGap
     opacity: Math.min(1, root.progress * 5)
+
+    // Soft halo over the edge where Hyprland's per-pixel blur stops in steps.
+    // Its alpha stays under popups_ignorealpha (0.2), so it is never blurred.
+    RectangularShadow {
+      anchors.fill: parent
+      radius: skin.radius
+      blur: root.edgeGap - Style.space(2)
+      color: root.glow
+    }
 
     IslandSurface {
       id: skin
@@ -144,13 +117,10 @@ PopupWindow {
       edge: root.barPosition === "bottom" ? "bottom"
         : root.barPosition === "left" ? "left"
         : root.barPosition === "right" ? "right" : "top"
-      barBackground: root.bar ? root.bar.background : root.tint
       tint: root.tint
       rim: root.rim
       highlight: root.highlight
       darkFalloff: root.darkFalloff
-      alpha: 1
-      shoulderRadius: Style.space(12)
       cornerRadius: Style.space(22)
     }
 

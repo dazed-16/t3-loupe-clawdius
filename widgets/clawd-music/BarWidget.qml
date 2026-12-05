@@ -12,7 +12,7 @@ Ui.BarWidget {
   id: root
   moduleName: "dazed-16.clawd-music"
 
-  readonly property var spotify: Mpris.players ? Music.selectSpotify(Mpris.players.values) : null
+  readonly property var spotify: Mpris.players ? Music.selectMusicPlayer(Mpris.players.values) : null
   readonly property bool playing: !!(spotify && spotify.isPlaying)
   readonly property string title: spotify ? Music.metadata(spotify.trackTitle, 120) : ""
   readonly property string artist: spotify ? Music.metadata(spotify.trackArtist, 100) : ""
@@ -151,9 +151,9 @@ Ui.BarWidget {
       : ticker.markerSize + (root.showLabel ? ticker.spacing + root.labelWidth + meter.width + root.edgeWidth + Style.space(6) : 0)
         + scaledHorizontalMargin * 2
     fixedHeight: root.vertical ? Style.bar.iconSlot : -1
-    tooltipText: root.vertical ? qsTr("Open Music. Scroll for Spotify volume.")
-      : root.collapsed ? qsTr("Right-click to expand. Scroll for Spotify volume.")
-      : qsTr("Drag the grip to resize. Scroll for Spotify volume. Right-click to collapse.")
+    tooltipText: root.vertical ? qsTr("Open Music. Scroll for player volume.")
+      : root.collapsed ? qsTr("Right-click to expand. Scroll for player volume.")
+      : qsTr("Drag the grip to resize. Scroll for player volume. Right-click to collapse.")
     Accessible.role: Accessible.Button
     Accessible.name: root.title ? qsTr("Open Music — %1").arg(ticker.fullTitle) : qsTr("Open Music")
     Accessible.onPressAction: root.openMusic()

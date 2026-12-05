@@ -4,9 +4,14 @@ import "../lib/Store.js" as Store
 // The panel's filter box. It has no editable text input: TextField, TextInput and TextEdit can read
 // the clipboard on their own, and a filter has no use for paste. Typing arrives as key events instead,
 // so the box takes keys only while it has focus. Enter and Esc hand them back to the panel.
-// Not supported on purpose: paste, mouse selection and input-method composition.
+// A caller can opt in to an explicit paste request without giving Qt clipboard access.
 Item {
   id: root
+
+  property int maxLength: 80
+  property bool acceptsPaste: false
+  signal pasteRequested()
+  signal submitted()
 
   property string text: ""
   property string placeholder: "/ filter"
@@ -32,6 +37,11 @@ Item {
   Keys.onPressed: function(event) {
     var ctrl = (event.modifiers & Qt.ControlModifier) !== 0
     var other = (event.modifiers & (Qt.AltModifier | Qt.MetaModifier)) !== 0
+    if (root.acceptsPaste && ctrl && !other && event.key === Qt.Key_V) {
+      event.accepted = true
+      root.pasteRequested()
+      return
+    }
     var action = "text"
     if (event.key === Qt.Key_Escape) action = "escape"
     else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) action = "enter"
@@ -39,10 +49,11 @@ Item {
     else if (ctrl && event.key === Qt.Key_W) action = "word"
     else if (ctrl && event.key === Qt.Key_U) action = "clear"
     else if (ctrl || other) { event.accepted = true; return }
-    var result = Store.editFilter(root.text, action, event.text)
+    var result = Store.editFilter(root.text, action, event.text, root.maxLength)
     if (!result.handled) return
     event.accepted = true
     if (result.query !== root.text) root.edited(result.query)
+    if (action === "enter") root.submitted()
     if (result.done) root.finished()
   }
 

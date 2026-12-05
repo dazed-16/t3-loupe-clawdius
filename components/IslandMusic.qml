@@ -12,7 +12,7 @@ Item {
   property bool reduceMotion: false
   property real elapsed: 0
 
-  readonly property var player: Music.selectSpotify(Mpris.players ? Mpris.players.values : [])
+  readonly property var player: Music.selectMusicPlayer(Mpris.players ? Mpris.players.values : [])
   readonly property bool available: player !== null
   readonly property bool playing: available && player.isPlaying
   readonly property bool dancing: active && playing && !reduceMotion && !Style.reduceMotion
@@ -62,8 +62,7 @@ Item {
     anchors.fill: parent
     radius: Style.space(18)
     color: root.palette ? root.palette.card : "#18181b"
-    border.color: root.palette ? root.palette.line : "#444444"
-    border.width: 1
+    SoftLift { palette: root.palette; radius: parent.radius }
   }
 
   Column {
@@ -115,7 +114,7 @@ Item {
 
         Text {
           width: parent.width
-          text: root.available ? root.title || qsTr("Spotify") : qsTr("Spotify isn’t available")
+          text: root.available ? root.title || Music.playerLabel(root.player) : qsTr("No music player available")
           textFormat: Text.PlainText
           color: root.palette ? root.palette.strong : "white"
           font.family: root.palette ? root.palette.uiFamily : Style.font.family
@@ -126,7 +125,7 @@ Item {
 
         Text {
           width: parent.width
-          text: root.available ? root.artist || "Spotify" : qsTr("Open Spotify to see what’s playing")
+          text: root.available ? root.artist || Music.playerLabel(root.player) : qsTr("Open Sonora or Spotify to see what’s playing")
           textFormat: Text.PlainText
           color: root.palette ? root.palette.muted : "#aaaaaa"
           font.family: root.palette ? root.palette.uiFamily : Style.font.family

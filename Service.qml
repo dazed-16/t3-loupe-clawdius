@@ -46,10 +46,13 @@ Item {
   property string artworkData: ""
   property double artworkRequestedAt: 0
   property string petInstallState: ""
+  property string petInstallError: ""
+  property string petInstallLink: ""
+  signal petLinkPasted(string link)
   property bool scanPets: true
   readonly property var petFiles: {
     var files = []
-    for (var i = 0; i < Math.min(petFolder.count, 24); i++) {
+    for (var i = 0; i < petFolder.count; i++) {
       var id = petFolder.get(i, "fileBaseName")
       if (Pets.validId(id)) files.push({ id: id, url: petFolder.get(i, "fileUrl") })
     }
@@ -112,8 +115,21 @@ Item {
   }
   function downloadPet(id) {
     if (id !== "merle-border-collie" || petInstaller.running) return
+    startPetInstall("")
+  }
+  function installPetLink(value) {
+    var link = String(value || "").trim()
+    if (!link || link.length > 2048 || /[\r\n]/.test(link) || petInstaller.running) return
+    startPetInstall(link)
+  }
+  function startPetInstall(link) {
+    petInstallLink = link
+    petInstallError = ""
     petInstallState = "loading"
     petInstaller.running = true
+  }
+  function pastePetLink() {
+    if (!petClipboard.running) petClipboard.running = true
   }
   function stepTextSize(delta) {
     var step = textSizeStep
@@ -334,12 +350,27 @@ Item {
 
   Process {
     id: petInstaller
-    command: [root.pluginDir + "/bin/install-pet", "merle-border-collie"]
+    command: [root.pluginDir + "/bin/install-pet", root.petInstallLink ? "link" : "merle-border-collie"]
+    stdinEnabled: true
+    onStarted: if (root.petInstallLink) write(root.petInstallLink + "\n")
+    stderr: SplitParser { onRead: function(line) { root.petInstallError = line.trim().slice(0, 160) } }
     onExited: function(code) {
       root.petInstallState = code === 0 ? "ready" : "error"
       if (code === 0) {
         root.scanPets = false
         Qt.callLater(function() { root.scanPets = true })
+      }
+    }
+  }
+
+  Process {
+    id: petClipboard
+    command: ["/bin/sh", "-c", "wl-paste --no-newline --type text 2>/dev/null | head -c 2049"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        var link = text.trim()
+        if (link.length <= 2048 && /^https:\/\/github\.com\/[^\s?#@]+$/.test(link))
+          root.petLinkPasted(link)
       }
     }
   }

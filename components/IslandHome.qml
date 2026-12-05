@@ -61,8 +61,8 @@ Item {
       GradientStop { position: 0.52; color: root.palette.card }
       GradientStop { position: 1; color: root.palette.well }
     }
-    border.color: root.palette.rim
-    border.width: 1
+
+    SoftLift { palette: root.palette; radius: hero.radius }
 
     IslandCrab {
       id: actor
@@ -205,8 +205,7 @@ Item {
         height: Style.space(31)
         radius: height / 2
         color: root.palette.raised
-        border.width: 1
-        border.color: root.palette.rim
+        SoftLift { palette: root.palette; radius: parent.radius; depth: 0.5 }
         Text {
           id: actionLabel
           anchors.centerIn: parent
